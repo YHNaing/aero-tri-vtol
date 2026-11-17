@@ -1,0 +1,27 @@
+<!-- Gazebo Harmonic SDF Inertial, Rotor Pose & LiftDrag (Aero-Tri Y3 Digital Twin) -->
+<inertial>
+  <mass>2.2500</mass>
+  <inertia>
+    <ixx>0.11840</ixx><ixy>0</ixy><ixz>0</ixz>
+    <iyy>0.09420</iyy><iyz>0</iyz>
+    <izz>0.19860</izz>
+  </inertia>
+</inertial>
+
+<!-- Rotor Coordinates wrt CG (m, FLU frame: +X fwd, +Y left, +Z up) -->
+<!-- Front Left Tilt:   0.1800   0.2450  0.0200 -->
+<!-- Front Right Tilt:  0.1800  -0.2450  0.0200 -->
+<!-- Rear Folding Lift: -0.3600  0.0000  0.0200 -->
+
+<plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">
+  <a0>0.0472</a0>
+  <cla>4.6650</cla>
+  <cda>0.0825</cda>
+  <alpha_stall>0.269</alpha_stall>
+  <cla_stall>-3.2</cla_stall>
+  <area>0.3282</area>
+  <air_density>1.1580</air_density>
+  <forward>1 0 0</forward>
+  <upward>0 0 1</upward>
+  <cp>-0.0245 0 0</cp>
+</plugin>

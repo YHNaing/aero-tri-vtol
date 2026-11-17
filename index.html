@@ -1,0 +1,2097 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ultimate VTOL UAV Aerospace &amp; Mechanical Engineering Suite</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>:root { --background:#0f172a; --card:#1e293b; --border:#334155; --card-border:#334155; --foreground:#f8fafc; --muted-foreground:#94a3b8; --primary:#3b82f6; --primary-foreground:#ffffff; --success:#10b981; --warning:#f59e0b; --error:#ef4444; --chart-2:#10b981; } body { font-family: ui-sans-serif, system-ui, sans-serif; }</style>
+  <style>
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 md:p-5">
+  <div class="max-w-7xl mx-auto space-y-3.5">
+
+    <!-- Header, Presets & JSON State Save/Load -->
+    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight">VTOL UAV Digital Engineering &amp; Multi-Physics Workbench</h1>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          3-View Orthographic CAD Â· Rib DXF Export Â· ODE Transition Sim Â· Spanwise FEA Â· Stability Eigenmodes Â· Thermal &amp; IR Sag
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button onclick="applyPreset('y3_pro')" class="px-2 py-1 rounded border border-[var(--primary)] bg-[var(--card)] font-medium">Aero-Tri 1500 (2.1kg Y3)</button>
+        <button onclick="applyPreset('qp_pro')" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">QuadPlane 4+1 (3.1kg)</button>
+        <button onclick="applyPreset('qt_pro')" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Quad-Tilt (2.8kg)</button>
+        <button onclick="applyPreset('y6_pro')" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Y6 Coaxial (4.4kg)</button>
+        <button onclick="applyPreset('ts_pro')" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]">Tailsitter (1.55kg)</button>
+        <button onclick="saveJsonState()" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono" title="Save all inputs to JSON">Save .json</button>
+        <label class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-mono cursor-pointer">
+          Load .json <input type="file" accept=".json" onchange="loadJsonState(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+
+    <!-- 6-Pillar Live Engineering Verification Bar -->
+    <div id="healthStrip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs"></div>
+
+    <!-- Main 12-Col Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- LEFT COLUMN (4 cols): PRECISION PARAMETER INPUTS -->
+      <div class="lg:col-span-4 space-y-3 text-xs">
+
+        <!-- A. Architecture, Airfoil & Tail -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+          <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1">A. Architecture, Airfoil &amp; Airframe</div>
+          <div class="space-y-1">
+            <label class="text-[var(--muted-foreground)] block">VTOL Rotor Configuration</label>
+            <select id="arch" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1">
+              <option value="y3" selected>Y3 Vectored Tiltrotor (2 Front Tilt + 1 Rear Fixed)</option>
+              <option value="quadplane">QuadPlane 4+1 (4 Fixed Lift + 1 Pusher/Tractor)</option>
+              <option value="quadtilt">Quad Tiltrotor (4 Tilting Rotors)</option>
+              <option value="y6">Y6 Coaxial Tiltrotor (6 Motors, Redundant)</option>
+              <option value="tailsitter">Tailsitter Flying Wing (2 Nose Motors)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Propulsor Type</label>
+              <select id="propulsor" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1 mt-0.5">
+                <option value="open" selected>Open Propeller</option>
+                <option value="shrouded">Tip-Shrouded Prop</option>
+                <option value="edf">EDF Ducted Fan</option>
+              </select>
+            </div>
+            <div id="ySplitBox">
+              <label class="text-[var(--muted-foreground)] block">Y-Arm Thrust Split</label>
+              <select id="ySplit" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1 mt-0.5">
+                <option value="equal" selected>33.3 / 33.3 / 33.3% (2.0Ã—)</option>
+                <option value="balanced">35 / 35 / 30% (2.33Ã—)</option>
+                <option value="shorttail">30 / 30 / 40% (1.5Ã— Short)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Wing Airfoil</label>
+              <select id="airfoil" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1 mt-0.5">
+                <option value="clarky" selected>Clark Y (11.7% flat)</option>
+                <option value="naca2412">NACA 2412 (12.0%)</option>
+                <option value="naca4412">NACA 4412 (12.0% hi-CL)</option>
+                <option value="s1223">Selig S1223 (12.1%)</option>
+                <option value="mh32">MH-32 (8.7% fast)</option>
+                <option value="mh60">MH-60 (10.1% reflex)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Tail &amp; Skin Material</label>
+              <select id="tailMat" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-2 py-1 mt-0.5">
+                <option value="vtail_lwpla" selected>110Â° V-Tail Â· 3D LW-PLA/ASA</option>
+                <option value="vtail_foam">110Â° V-Tail Â· XPS Foam</option>
+                <option value="conv_foam">Conv. Tail Â· XPS Foam</option>
+                <option value="htail_foam">Twin-Boom H Â· Foam/CF</option>
+                <option value="vtail_balsa">110Â° V-Tail Â· Laser Balsa</option>
+                <option value="conv_lwpla">Conv. Tail Â· 3D LW-PLA</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- B. Exact Wing, Tail & Atmosphere -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+          <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1">B. Wing, Empennage &amp; Atmosphere</div>
+          <div>
+            <div class="flex justify-between items-center">
+              <label class="text-[var(--muted-foreground)]">Design MTOW (kg)</label>
+              <input id="mtow_num" type="number" min="0.8" max="12" step="0.05" value="2.10" class="w-20 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5" />
+            </div>
+            <input id="mtow" type="range" min="0.8" max="10" step="0.05" value="2.10" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div>
+            <div class="flex justify-between items-center">
+              <label class="text-[var(--muted-foreground)]">Wingspan b (mm)</label>
+              <input id="span_num" type="number" min="800" max="3400" step="10" value="1500" class="w-20 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5" />
+            </div>
+            <input id="span" type="range" min="800" max="3000" step="10" value="1500" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">AR</label>
+              <input id="ar_num" type="number" min="4.5" max="14" step="0.1" value="7.6" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Taper Î»</label>
+              <input id="taper_num" type="number" min="0.35" max="1.0" step="0.02" value="0.68" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">SweepÂ°</label>
+              <input id="sweep_num" type="number" min="0" max="38" step="1" value="5" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">DihedÂ°</label>
+              <input id="dihed_num" type="number" min="-2" max="8" step="0.5" value="1.5" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Elev (m)</label>
+              <input id="alt_num" type="number" min="0" max="3500" step="50" value="100" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Temp (Â°C)</label>
+              <input id="temp_num" type="number" min="-15" max="48" step="1" value="28" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Wind (m/s)</label>
+              <input id="wind_num" type="number" min="0" max="14" step="0.5" value="3.0" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+          </div>
+        </div>
+
+        <!-- C. Propulsion, Prop & Battery -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+          <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1">C. Rotor, Electrical &amp; Battery</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Max T/W</label>
+              <input id="tw_num" type="number" min="1.6" max="3.2" step="0.05" value="2.20" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Prop D (in)</label>
+              <input id="propD_num" type="number" min="2.5" max="20" step="0.5" value="10.0" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Pitch (in)</label>
+              <input id="propP_num" type="number" min="2.0" max="12" step="0.5" value="6.0" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between items-center">
+              <label class="text-[var(--muted-foreground)]">Cruise Airspeed (m/s)</label>
+              <input id="vc_num" type="number" min="10" max="38" step="0.5" value="17.0" class="w-20 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5" />
+            </div>
+            <input id="vc" type="range" min="10" max="35" step="0.5" value="17.0" class="w-full accent-[var(--primary)]" />
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Series</label>
+              <select id="cells" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-1 py-1">
+                <option value="3">3S</option>
+                <option value="4" selected>4S</option>
+                <option value="6">6S</option>
+                <option value="8">8S</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Pack</label>
+              <select id="chem" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-1 py-1">
+                <option value="lipo" selected>LiPo</option>
+                <option value="liion1p">21700 1P</option>
+                <option value="liion2p">21700 2P</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">IR (mÎ©)</label>
+              <input id="ir_num" type="number" min="1.5" max="25" step="0.5" value="4.5" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Wire AWG</label>
+              <select id="awg" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-1 py-1 font-mono">
+                <option value="14">14</option>
+                <option value="16" selected>16</option>
+                <option value="18">18</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between items-center">
+              <label class="text-[var(--muted-foreground)]">Capacity (mAh)</label>
+              <input id="mah_num" type="number" min="1500" max="24000" step="100" value="4500" class="w-20 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5" />
+            </div>
+            <input id="mah" type="range" min="1500" max="16000" step="100" value="4500" class="w-full accent-[var(--primary)]" />
+          </div>
+        </div>
+
+        <!-- D. Structure, Gear & Transition Controls -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+          <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1">D. Spar, Gear &amp; Transition Setup</div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Spar OD</label>
+              <input id="sparOd_num" type="number" min="6" max="28" step="1" value="12" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Wall mm</label>
+              <input id="sparWall_num" type="number" min="0.5" max="3.0" step="0.25" value="1.0" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">+G Lim</label>
+              <input id="nLim_num" type="number" min="2.5" max="6.0" step="0.1" value="3.8" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Gear H</label>
+              <input id="gearH_num" type="number" min="80" max="280" step="5" value="145" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" title="Landing gear strut height (mm)" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Trans Alt(m)</label>
+              <input id="transAlt_num" type="number" min="15" max="120" step="5" value="40" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Tilt RateÂ°/s</label>
+              <input id="tiltRate_num" type="number" min="8" max="50" step="1" value="18" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Deck PitchÂ°</label>
+              <input id="deckPitch_num" type="number" min="-1" max="9" step="0.5" value="3.5" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" />
+            </div>
+          </div>
+        </div>
+
+        <!-- E. Thesis Add-Ons: Winglets, Belly Drop & Parachute -->
+        <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+          <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1">E. Thesis Add-Ons &amp; Recovery</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Wingtip Device (A/B)</label>
+              <select id="winglet" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1">
+                <option value="blended" selected>Blended Winglet (8%b)</option>
+                <option value="hoerner">Hoerner Tip (+5% AR)</option>
+                <option value="endplate">Endplate Fence</option>
+                <option value="none">Plain Cut Wingtip</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Emergency Parachute</label>
+              <select id="chute" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1">
+                <option value="toroidal" selected>Toroidal Canopy (Cd 1.55)</option>
+                <option value="flat">Flat Circular (Cd 0.80)</option>
+                <option value="none">Disabled (No Chute)</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Sink V (m/s)</label>
+              <input id="sink_num" type="number" min="3.5" max="7.0" step="0.1" value="4.8" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" title="Parachute descent rate" />
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Payload Mode</label>
+              <select id="dropMode" class="ctrl w-full rounded border border-[var(--border)] bg-[var(--background)] px-1 py-1">
+                <option value="release" selected>Drop Cargo</option>
+                <option value="fixed">Fixed Cam</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[var(--muted-foreground)] block">Drop X (mm)</label>
+              <input id="dropX_num" type="number" min="-150" max="220" step="2" value="58" class="ctrl w-full font-mono rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-1" title="Payload X from Root LE (58mm = on CG)" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (8 cols): KPI CARDS + 9 DEEP ENGINEERING TABS -->
+      <div class="lg:col-span-8 space-y-3">
+
+        <!-- 4 Core KPI Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+            <div class="text-xs text-[var(--muted-foreground)]">V_stall Â· V_loiter Â· V_maxLD</div>
+            <div id="kpiV" class="text-sm font-semibold font-mono tabular-nums mt-0.5">-- / -- / --</div>
+            <div id="kpiRho" class="text-xs text-[var(--muted-foreground)] mt-0.5">Ï -- Â· Re --k</div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+            <div class="text-xs text-[var(--muted-foreground)]">Cruise L/D &amp; Trans Dip</div>
+            <div id="kpiLD" class="text-sm font-semibold font-mono tabular-nums mt-0.5">L/D -- Â· Dip --m</div>
+            <div id="kpiWingLoad" class="text-xs text-[var(--muted-foreground)] mt-0.5">-- dmÂ² Â· -- g/dmÂ²</div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+            <div class="text-xs text-[var(--muted-foreground)]">Hover vs Cruise Power</div>
+            <div id="kpiPow" class="text-sm font-semibold font-mono tabular-nums mt-0.5">-- W / -- W</div>
+            <div id="kpiAmps" class="text-xs text-[var(--muted-foreground)] mt-0.5">-- A / -- A</div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5">
+            <div class="text-xs text-[var(--muted-foreground)]">Net Range &amp; Noise</div>
+            <div id="kpiRange" class="text-sm font-semibold font-mono tabular-nums mt-0.5">-- km (-- min)</div>
+            <div id="kpiAcoustics" class="text-xs text-[var(--muted-foreground)] mt-0.5">~-- dBA @10m Â· M_tip --</div>
+          </div>
+        </div>
+
+        <!-- 9-Tab Navigation Bar -->
+        <div class="flex flex-wrap gap-1 border-b border-[var(--border)] pb-2 text-xs">
+          <button onclick="switchTab('cad')" data-tab="cad" class="main-tab px-2 py-1 rounded font-medium transition">1. 3-View &amp; DXF</button>
+          <button onclick="switchTab('trans')" data-tab="trans" class="main-tab px-2 py-1 rounded font-medium transition">2. Transition Sim</button>
+          <button onclick="switchTab('aero')" data-tab="aero" class="main-tab px-2 py-1 rounded font-medium transition">3. Aero &amp; Vâ€“n</button>
+          <button onclick="switchTab('cg')" data-tab="cg" class="main-tab px-2 py-1 rounded font-medium transition">4. CG &amp; Inertia</button>
+          <button onclick="switchTab('fea')" data-tab="fea" class="main-tab px-2 py-1 rounded font-medium transition">5. FEA &amp; Linkage</button>
+          <button onclick="switchTab('stab')" data-tab="stab" class="main-tab px-2 py-1 rounded font-medium transition">6. Stability</button>
+          <button onclick="switchTab('mission')" data-tab="mission" class="main-tab px-2 py-1 rounded font-medium transition">7. Mission &amp; IR</button>
+          <button onclick="switchTab('addons')" data-tab="addons" class="main-tab px-2 py-1 rounded font-medium transition">8. Add-Ons &amp; 3D STL</button>
+          <button onclick="switchTab('export')" data-tab="export" class="main-tab px-2 py-1 rounded font-medium transition">9. BOM &amp; Exports</button>
+        </div>
+
+        <!-- TAB 1: 3-VIEW ORTHOGRAPHIC CAD BLUEPRINT + RIB DXF/DAT GENERATOR -->
+        <div id="tab-cad" class="tab-panel space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+              <div class="flex items-center gap-1.5">
+                <button onclick="setOrtho('top')" id="vTop" class="px-2 py-1 rounded border border-[var(--card-border)] font-medium">Top View</button>
+                <button onclick="setOrtho('side')" id="vSide" class="px-2 py-1 rounded border border-[var(--card-border)]">Side Profile</button>
+                <button onclick="setOrtho('front')" id="vFront" class="px-2 py-1 rounded border border-[var(--card-border)]">Front Elevation</button>
+              </div>
+              <div class="flex rounded border border-[var(--card-border)] overflow-hidden">
+                <button id="modeHov" onclick="setMode('hover')" class="px-2 py-1 font-medium">Hover</button>
+                <button id="modeCrz" onclick="setMode('cruise')" class="px-2 py-1">Cruise</button>
+              </div>
+            </div>
+            <canvas id="orthoCanvas" width="760" height="275" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+            <div id="orthoMetrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono"></div>
+          </div>
+
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+              <div>
+                <span class="font-semibold text-sm">1:1 Analytical Wing Rib + Spar Socket &amp; CAD Template Generator</span>
+                <span id="ribClearBadge" class="ml-2 font-mono"></span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="downloadRibDxf()" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">&#8681; Root+Tip .DXF</button>
+                <button onclick="downloadAirfoilDat()" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">&#8681; XFLR5 .DAT</button>
+                <button onclick="downloadSolidworksCsv()" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">&#8681; CAD XYZ .CSV</button>
+              </div>
+            </div>
+            <canvas id="ribCanvas" width="760" height="160" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 2: TIME-DOMAIN ODE TRANSITION TRAJECTORY SIMULATOR -->
+        <div id="tab-trans" class="tab-panel hidden space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+              <div>
+                <span class="font-semibold text-sm">Longitudinal ODE Transition Simulator (t = 0 â†’ 15 s, dt = 0.05 s)</span>
+                <p class="text-[var(--muted-foreground)]">Adjust <b>Tilt Rate (Â°/s)</b> &amp; <b>Deck Pitch (Â°)</b> in Section D to eliminate altitude dip during forward handoff</p>
+              </div>
+              <span id="transSimBadge" class="font-mono px-2.5 py-1 rounded border border-[var(--card-border)] bg-[var(--background)]"></span>
+            </div>
+            <canvas id="transCanvas" width="760" height="260" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+            <div id="transMetrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: AERO POWER CURVE, DRAG POLAR & V-N ENVELOPE -->
+        <div id="tab-aero" class="tab-panel hidden space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+              <span class="font-semibold text-sm">Power Required P(V) &amp; Transition Blending Corridor</span>
+              <span id="optSpeedsBadge" class="font-mono text-[var(--muted-foreground)]"></span>
+            </div>
+            <canvas id="pvCanvas" width="760" height="225" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+              <span class="font-semibold text-sm">Vâ€“n Structural Maneuver &amp; Â±7.5 m/s Gust Envelope</span>
+              <span id="vnBadge" class="font-mono text-[var(--muted-foreground)]"></span>
+            </div>
+            <canvas id="vnCanvas" width="760" height="205" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 4: PRECISION CG TABLE, 3D INERTIA & LANDING GEAR STABILITY -->
+        <div id="tab-cg" class="tab-panel hidden space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--card-border)] pb-2">
+              <div>
+                <span class="font-semibold text-sm">Component Mass, CG &amp; 3D Inertia Tensor Solver</span>
+                <span class="block text-[var(--muted-foreground)]">Datum X = 0 mm at Wing Root Leading Edge (+X aft, âˆ’X noseward)</span>
+              </div>
+              <div class="flex gap-2">
+                <button onclick="resetCgTable()" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)]">Reset</button>
+                <button onclick="autoTrimBattery()" class="px-3 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Auto-Slide Battery to Target CG</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse font-mono">
+                <thead>
+                  <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)] font-sans">
+                    <th class="py-1 pr-2">Component</th>
+                    <th class="py-1 px-2">Mass (g)</th>
+                    <th class="py-1 px-2">X (mm)</th>
+                    <th class="py-1 px-2">Y Spread (mm)</th>
+                    <th class="py-1 pl-2 text-right">Moment (gÂ·m)</th>
+                  </tr>
+                </thead>
+                <tbody id="cgTableBody"></tbody>
+              </table>
+            </div>
+            <div id="cgSummaryStrip" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[var(--card-border)] font-mono"></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 font-mono">
+              <div class="font-sans font-semibold text-sm border-b border-[var(--card-border)] pb-1">3-Axis Inertia Tensor (Gazebo Ready)</div>
+              <div id="inertiaBoxes" class="space-y-1"></div>
+            </div>
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5 font-mono">
+              <div class="font-sans font-semibold text-sm border-b border-[var(--card-border)] pb-1">Landing Gear Ground Clearance &amp; Tip-Over</div>
+              <div id="gearBoxes" class="space-y-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: SPANWISE SCHRENK FEA DIAGRAMS & 4-BAR LINKAGE KINEMATICS -->
+        <div id="tab-fea" class="tab-panel hidden space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+              <span class="font-semibold text-sm">Spanwise Shear V(y), Bending Moment M(y) &amp; Spar Deflection Î´(y) (Root â†’ Tip)</span>
+              <span id="feaFosBadge" class="font-mono font-semibold"></span>
+            </div>
+            <canvas id="feaCanvas" width="760" height="215" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+            <div id="feaSparMetrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono"></div>
+          </div>
+
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+              <span class="font-semibold text-sm">Over-Center 4-Bar Tilt-Linkage Servo Torque vs. Tilt Angle (0Â° â†’ 92Â°)</span>
+              <span id="feaServoBadge" class="font-mono font-semibold"></span>
+            </div>
+            <canvas id="linkCanvas" width="760" height="175" class="w-full rounded bg-[var(--background)] border border-[var(--card-border)]"></canvas>
+          </div>
+        </div>
+
+        <!-- TAB 6: DYNAMIC STABILITY DERIVATIVES, EIGENMODES & HINGE MOMENTS -->
+        <div id="tab-stab" class="tab-panel hidden space-y-3 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">Static &amp; Dynamic Stability Derivatives</div>
+              <div id="stabDerivBox" class="space-y-1.5 font-mono"></div>
+            </div>
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">Natural Flight Eigenmodes (Cruise)</div>
+              <div id="eigenBox" class="space-y-1.5 font-mono"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">Control-Surface Hinge Moments @ Dive V_D</div>
+              <div id="hingeBox" class="space-y-1.5 font-mono"></div>
+            </div>
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">Hover Crosswind &amp; Yaw-Vector Authority</div>
+              <div id="windAuthBox" class="space-y-1.5 font-mono"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 7: MULTI-PHASE MISSION, THERMAL HEATING, WIRE AWG & IR SAG -->
+        <div id="tab-mission" class="tab-panel hidden space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">7-Phase Autonomous Mission Energy &amp; Headwind Budget</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse font-mono">
+                <thead>
+                  <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)] font-sans">
+                    <th class="py-1">Mission Phase</th>
+                    <th class="py-1">Time</th>
+                    <th class="py-1">Power</th>
+                    <th class="py-1">Current</th>
+                    <th class="py-1">Energy (Wh)</th>
+                    <th class="py-1 text-right">Dist</th>
+                  </tr>
+                </thead>
+                <tbody id="missionTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono">
+            <div id="sagCard" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-1"></div>
+            <div id="thermalCard" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-1"></div>
+            <div id="wireCard" class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- TAB 8: THESIS ADD-ONS (WINGLETS A/B, PAYLOAD DROP, PARACHUTE & 3D-PRINT OPENSCAD) -->
+        <div id="tab-addons" class="tab-panel hidden space-y-3 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+            <!-- Winglet A/B Aerodynamic & Spar Bending Comparison -->
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+                <span class="font-semibold text-sm">1. Wingtip Winglet A/B Flight Study</span>
+                <span id="wlBadge" class="font-mono font-semibold"></span>
+              </div>
+              <div id="wlBox" class="space-y-1.5 font-mono"></div>
+            </div>
+
+            <!-- Belly Cargo Drop CG & Trim Transient -->
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+                <span class="font-semibold text-sm">2. Belly Payload-Drop CG &amp; Trim Check</span>
+                <span id="dropBadge" class="font-mono font-semibold"></span>
+              </div>
+              <div id="dropBox" class="space-y-1.5 font-mono"></div>
+            </div>
+
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+            <!-- Ballistic/Spring Parachute Recovery Sizer -->
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+              <div class="flex justify-between items-center border-b border-[var(--card-border)] pb-1.5">
+                <span class="font-semibold text-sm">3. Emergency Parachute Recovery Sizer</span>
+                <span id="chuteBadge" class="font-mono font-semibold"></span>
+              </div>
+              <div id="chuteBox" class="space-y-1.5 font-mono"></div>
+            </div>
+
+            <!-- Parametric 3D-Print OpenSCAD & Lab Thrust-Rig Firmware -->
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+              <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">4. 3D-Printable CAD (.scad) &amp; Lab Rig (.ino)</div>
+              <p class="text-[var(--muted-foreground)]">
+                Generates parametric <b>OpenSCAD</b> code for your exact <b>Dual-Bearing Tilt Saddle + Clevis + Ã˜<span id="scadSparSpan">12</span>mm Spar Clamp</b> (open in free OpenSCAD &rarr; press <code>F6</code> &rarr; Export <code>.STL</code>), plus an <b>Arduino/ESP32 HX711</b> automated 0Â°â€“92Â° tilt-sweep logger.
+              </p>
+              <div class="flex flex-wrap gap-2 pt-0.5">
+                <button onclick="downloadOpenScadCad()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">
+                  &#8681; Tilt-Pod + Clamp (.scad)
+                </button>
+                <button onclick="downloadWingSegmentScad()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90">
+                  &#8681; 3D-Print Wing Segment (.scad)
+                </button>
+                <button onclick="downloadThrustRigIno()" class="px-2.5 py-1.5 rounded border border-[var(--primary)] bg-[var(--background)] font-medium hover:opacity-90">
+                  &#8681; HX711 Lab Rig (.ino)
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- TAB 9: 10 THESIS EQUATIONS, BOM & 9 DIRECT FILE DOWNLOADS -->
+        <div id="tab-export" class="tab-panel hidden space-y-3 text-xs">
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2.5">
+            <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">One-Click CAD, 3D-Print, Simulation &amp; Thesis File Generators</div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadWingSegmentScad()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">&#8681; 3D-Print Wing (.scad)</button>
+              <button onclick="downloadOpenScadCad()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">&#8681; 3D-Print Tilt-Pod (.scad)</button>
+              <button onclick="downloadRibDxf()" class="px-3 py-1.5 rounded border border-[var(--primary)] bg-[var(--background)] font-medium">&#8681; Wing Ribs (.DXF)</button>
+              <button onclick="downloadArduParam()" class="px-3 py-1.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">&#8681; ArduPilot (.param)</button>
+              <button onclick="downloadGazeboXml()" class="px-3 py-1.5 rounded border border-[var(--primary)] bg-[var(--background)] font-medium">&#8681; Gazebo (.sdf.xml)</button>
+              <button onclick="downloadThrustRigIno()" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)]">&#8681; HX711 Lab Rig (.ino)</button>
+              <button onclick="downloadAirfoilDat()" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)]">&#8681; XFLR5 (.dat)</button>
+              <button onclick="downloadSolidworksCsv()" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)]">&#8681; SolidWorks (.csv)</button>
+              <button onclick="downloadMarkdownReport()" class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--background)]">&#8681; Full Thesis Report (.md)</button>
+            </div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">Precision Hardware BOM</div>
+            <div id="bomBox" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-2">
+            <div class="font-semibold text-sm border-b border-[var(--card-border)] pb-1.5">10 Substituted Aerospace &amp; Mechanical Equations</div>
+            <div id="eqGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AIRFOILS = {
+      clarky:   { name: 'Clark Y',      t: 0.117, m: 0.034, p: 0.30, cl0: 0.36, cla: 5.5, clMax2D: 1.42, cd0: 0.031, e: 0.80, cm0: -0.085 },
+      naca2412: { name: 'NACA 2412',    t: 0.120, m: 0.020, p: 0.40, cl0: 0.22, cla: 5.6, clMax2D: 1.46, cd0: 0.029, e: 0.81, cm0: -0.050 },
+      naca4412: { name: 'NACA 4412',    t: 0.120, m: 0.040, p: 0.40, cl0: 0.42, cla: 5.6, clMax2D: 1.54, cd0: 0.033, e: 0.79, cm0: -0.095 },
+      s1223:    { name: 'Selig S1223',  t: 0.121, m: 0.081, p: 0.45, cl0: 0.95, cla: 5.4, clMax2D: 1.95, cd0: 0.044, e: 0.75, cm0: -0.220 },
+      mh32:     { name: 'MH-32',        t: 0.087, m: 0.023, p: 0.32, cl0: 0.24, cla: 5.7, clMax2D: 1.28, cd0: 0.025, e: 0.83, cm0: -0.055 },
+      mh60:     { name: 'MH-60 Reflex', t: 0.101, m: 0.014, p: 0.25, cl0: 0.12, cla: 5.3, clMax2D: 1.22, cd0: 0.026, e: 0.82, cm0: +0.015 }
+    };
+
+    const AWG_OHM_PER_M = { '14': 0.00828, '16': 0.01317, '18': 0.02095 };
+
+    const PRESETS = {
+      y3_pro: { arch:'y3', propulsor:'open', ySplit:'equal', airfoil:'naca2412', tailMat:'vtail_lwpla', mtow:2.25, span:1600, ar:7.8, taper:0.68, sweep:3, dihed:1.5, alt:100, temp:28, wind:3.0, tw:2.25, propD:10.5, propP:6.0, vc:17.0, cells:'4', chem:'lipo', ir:4.0, awg:'16', mah:5000, sparOd:12, sparWall:1.0, nLim:3.8, gearH:155, transAlt:45, tiltRate:16, deckPitch:4.0, winglet:'blended', chute:'toroidal', sink:4.8, dropMode:'release', dropX:75 },
+      qp_pro: { arch:'quadplane', propulsor:'open', ySplit:'equal', airfoil:'naca2412', tailMat:'htail_foam', mtow:3.10, span:1800, ar:8.2, taper:0.75, sweep:3, dihed:1.5, alt:100, temp:28, wind:3.0, tw:2.20, propD:12.0, propP:5.5, vc:18.5, cells:'6', chem:'lipo', ir:3.8, awg:'16', mah:5200, sparOd:14, sparWall:1.0, nLim:3.8, gearH:165, transAlt:45, tiltRate:16, deckPitch:3.0, winglet:'blended', chute:'toroidal', sink:5.0, dropMode:'release', dropX:78 },
+      qt_pro: { arch:'quadtilt', propulsor:'open', ySplit:'equal', airfoil:'naca2412', tailMat:'vtail_foam', mtow:2.80, span:1680, ar:8.0, taper:0.65, sweep:4, dihed:1.5, alt:100, temp:28, wind:3.0, tw:2.25, propD:10.5, propP:6.0, vc:19.0, cells:'6', chem:'lipo', ir:4.0, awg:'16', mah:4500, sparOd:14, sparWall:1.0, nLim:3.8, gearH:155, transAlt:40, tiltRate:18, deckPitch:3.5 },
+      y6_pro: { arch:'y6', propulsor:'open', ySplit:'equal', airfoil:'naca4412', tailMat:'vtail_balsa', mtow:4.40, span:2150, ar:8.6, taper:0.65, sweep:5, dihed:2.0, alt:100, temp:28, wind:4.0, tw:2.15, propD:12.0, propP:6.5, vc:19.5, cells:'6', chem:'liion2p', ir:12.0, awg:'14', mah:8400, sparOd:16, sparWall:1.5, nLim:3.5, gearH:185, transAlt:50, tiltRate:15, deckPitch:4.0 },
+      ts_pro: { arch:'tailsitter', propulsor:'open', ySplit:'equal', airfoil:'mh60', tailMat:'conv_foam', mtow:1.55, span:1200, ar:5.8, taper:0.55, sweep:22, dihed:0.0, alt:100, temp:28, wind:2.5, tw:2.30, propD:10.0, propP:6.0, vc:18.0, cells:'4', chem:'lipo', ir:5.0, awg:'16', mah:3300, sparOd:10, sparWall:1.0, nLim:4.2, gearH:120, transAlt:35, tiltRate:25, deckPitch:4.0 }
+    };
+
+    let activeTab = 'cad';
+    let orthoView = 'top';
+    let viewMode = 'hover';
+    let cgOverrides = null;
+    let D = {};
+
+    [['mtow','mtow_num'], ['span','span_num'], ['vc','vc_num'], ['mah','mah_num']].forEach(([r, n]) => {
+      const re = document.getElementById(r), ne = document.getElementById(n);
+      re.addEventListener('input', () => { ne.value = re.value; cgOverrides = null; calculate(); });
+      ne.addEventListener('input', () => { re.value = ne.value; cgOverrides = null; calculate(); });
+    });
+    document.querySelectorAll('.ctrl').forEach(el => el.addEventListener('input', () => { cgOverrides = null; calculate(); }));
+
+    function applyPreset(k) {
+      const p = PRESETS[k];
+      if (!p) return;
+      const map = {
+        arch:p.arch, propulsor:p.propulsor, ySplit:p.ySplit, airfoil:p.airfoil, tailMat:p.tailMat,
+        mtow:p.mtow, mtow_num:p.mtow, span:p.span, span_num:p.span, ar_num:p.ar, taper_num:p.taper,
+        sweep_num:p.sweep, dihed_num:p.dihed, alt_num:p.alt, temp_num:p.temp, wind_num:p.wind,
+        tw_num:p.tw, propD_num:p.propD, propP_num:p.propP, vc:p.vc, vc_num:p.vc,
+        cells:p.cells, chem:p.chem, ir_num:p.ir, awg:p.awg, mah:p.mah, mah_num:p.mah,
+        sparOd_num:p.sparOd, sparWall_num:p.sparWall, nLim_num:p.nLim, gearH_num:p.gearH,
+        transAlt_num:p.transAlt, tiltRate_num:p.tiltRate, deckPitch_num:p.deckPitch,
+        ...(p.winglet ? { winglet:p.winglet, chute:p.chute, sink_num:p.sink, dropMode:p.dropMode, dropX_num:p.dropX } : {})
+      };
+      Object.entries(map).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+      cgOverrides = null;
+      calculate();
+      autoTrimBattery();
+    }
+
+    function switchTab(t) {
+      activeTab = t;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${t}`).classList.remove('hidden');
+      document.querySelectorAll('.main-tab').forEach(b => {
+        const on = b.dataset.tab === t;
+        b.style.background = on ? 'var(--primary)' : 'var(--card)';
+        b.style.color = on ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      });
+      drawActiveCanvases();
+    }
+
+    function setOrtho(v) {
+      orthoView = v;
+      [['top','vTop'],['side','vSide'],['front','vFront']].forEach(([k, id]) => {
+        const b = document.getElementById(id);
+        b.style.background = k === v ? 'var(--primary)' : 'transparent';
+        b.style.color = k === v ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      });
+      drawOrthoCanvas();
+    }
+
+    function setMode(m) {
+      viewMode = m;
+      ['hover','cruise'].forEach(k => {
+        const b = document.getElementById(k === 'hover' ? 'modeHov' : 'modeCrz');
+        b.style.background = k === m ? 'var(--primary)' : 'transparent';
+        b.style.color = k === m ? 'var(--primary-foreground)' : 'var(--muted-foreground)';
+      });
+      drawOrthoCanvas();
+    }
+
+    function airfoilCoords(af, nPts = 50) {
+      const { m, p, t } = af;
+      const upper = [], lower = [];
+      for (let i = 0; i <= nPts; i++) {
+        // Cosine spacing clusters points accurately near leading edge!
+        const beta = (i / nPts) * Math.PI;
+        const xc = 0.5 * (1 - Math.cos(beta));
+        const yt = 5 * t * (0.2969 * Math.sqrt(xc) - 0.1260 * xc - 0.3516 * xc * xc + 0.2843 * Math.pow(xc, 3) - 0.1015 * Math.pow(xc, 4));
+        const yc = xc < p
+          ? (m / (p * p)) * (2 * p * xc - xc * xc)
+          : (m / Math.pow(1 - p, 2)) * ((1 - 2 * p) + 2 * p * xc - xc * xc);
+        upper.push([xc, yc + yt]);
+        lower.push([xc, yc - yt]);
+      }
+      return { upper, lower };
+    }
+
+    function simulateTransitionODE(params) {
+      const { mtow, rho, wingArea, cl0, clAlpha3D, clMax3D, cd0, kInd, vTrans, vCruise, pHoverElec, tw, tiltRateDeg, deckPitchDeg } = params;
+      const g = 9.80665, W = mtow * g;
+      const dt = 0.05;
+      const maxThrustTotal = W * tw;
+      const frontFrac = params.arch === 'quadplane' ? 0.45 : (params.arch === 'y3' || params.arch === 'y6' ? 0.67 : 1.0);
+      let vx = 0.2, vz = 0.0, x = 0.0, z = 0.0, tiltDeg = 0.0;
+      let minZ = 0.0, tComplete = 15.0, completed = false;
+      const samples = [];
+
+      for (let step = 0; step <= 300; step++) {
+        const t = step * dt;
+        const vAir = Math.hypot(vx, vz);
+        const gamma = Math.atan2(vz, Math.max(0.4, vx));
+        const alphaRad = ((deckPitchDeg + 2.0) * Math.PI) / 180 - gamma;
+        const clRaw = cl0 + clAlpha3D * alphaRad;
+        const cl = Math.max(-0.4, Math.min(clMax3D, clRaw));
+        const cd = cd0 + kInd * cl * cl;
+        const q = 0.5 * rho * vAir * vAir;
+        const lift = q * wingArea * cl;
+        const drag = q * wingArea * cd;
+
+        // ArduPilot-style tilt schedule: ramp to 55 deg before V_trans, then full 90 deg past V_trans
+        const targetTilt = vAir < vTrans * 0.96 ? 58 : 90;
+        if (tiltDeg < targetTilt) tiltDeg = Math.min(targetTilt, tiltDeg + tiltRateDeg * dt);
+        const tiltRad = (tiltDeg * Math.PI) / 180;
+
+        let fFwd = 0, fVertRotor = 0;
+        if (params.arch === 'quadplane') {
+          const pusherMax = W * 0.58;
+          const speedErr = vCruise - vx;
+          fFwd = Math.max(0, Math.min(pusherMax, drag + mtow * 1.4 * speedErr));
+          const liftNeeded = W - lift - mtow * (4.5 * vz + 3.2 * z);
+          fVertRotor = vAir < vTrans * 1.05 ? Math.max(0, Math.min(maxThrustTotal, liftNeeded)) : 0;
+        } else {
+          const liftNeeded = W - lift - mtow * (4.8 * vz + 3.5 * z);
+          if (vAir < vTrans * 1.04) {
+            const cosT = Math.max(0.22, Math.cos(tiltRad));
+            const totalRotorT = Math.max(W * 0.28, Math.min(maxThrustTotal, liftNeeded / cosT));
+            fVertRotor = totalRotorT * Math.cos(tiltRad * 0.78);
+            fFwd = totalRotorT * frontFrac * Math.sin(tiltRad);
+          } else {
+            fVertRotor = 0;
+            fFwd = Math.max(0, Math.min(maxThrustTotal * frontFrac * 0.7, drag + mtow * 1.3 * (vCruise - vx)));
+          }
+        }
+
+        if (!completed && vx >= vTrans) { completed = true; tComplete = t; }
+        const ax = (fFwd - drag) / mtow;
+        const az = (fVertRotor + lift - W) / mtow;
+        vx = Math.max(0, vx + ax * dt);
+        vz += az * dt;
+        x += vx * dt;
+        z += vz * dt;
+        if (z < minZ) minZ = z;
+
+        if (step % 2 === 0) {
+          const wingShare = Math.min(100, Math.max(0, (lift / W) * 100));
+          samples.push({ t, vx, z, tiltDeg, wingShare });
+        }
+      }
+      return { samples, minZ, tComplete, distToTrans: samples.find(s => s.vx >= vTrans)?.t * (vTrans * 0.55) || 45 };
+    }
+
+    function calculate() {
+      const arch = document.getElementById('arch').value;
+      const propulsor = document.getElementById('propulsor').value;
+      const ySplit = document.getElementById('ySplit').value;
+      const afKey = document.getElementById('airfoil').value;
+      const [tailType, matType] = document.getElementById('tailMat').value.split('_');
+
+      const mtow = Math.max(0.5, parseFloat(document.getElementById('mtow_num').value) || 2.1);
+      const spanMm = Math.max(600, parseFloat(document.getElementById('span_num').value) || 1500);
+      const span = spanMm / 1000;
+      const ar = Math.max(4.0, parseFloat(document.getElementById('ar_num').value) || 7.6);
+      const taper = Math.min(1.0, Math.max(0.3, parseFloat(document.getElementById('taper_num').value) || 0.68));
+      const sweepDeg = Math.max(0, parseFloat(document.getElementById('sweep_num').value) || 5);
+      const dihedDeg = parseFloat(document.getElementById('dihed_num').value) || 1.5;
+      const altM = Math.max(0, parseFloat(document.getElementById('alt_num').value) || 0);
+      const tempC = parseFloat(document.getElementById('temp_num').value) || 28;
+      const headwind = Math.max(0, parseFloat(document.getElementById('wind_num').value) || 0);
+
+      const tw = Math.max(1.4, parseFloat(document.getElementById('tw_num').value) || 2.2);
+      const propDIn = Math.max(2.5, parseFloat(document.getElementById('propD_num').value) || 10);
+      const propPIn = Math.max(2.0, parseFloat(document.getElementById('propP_num').value) || 6);
+      const vCruiseInput = Math.max(9, parseFloat(document.getElementById('vc_num').value) || 17);
+      const cells = parseInt(document.getElementById('cells').value, 10);
+      const chem = document.getElementById('chem').value;
+      const cellIrMohm = Math.max(1, parseFloat(document.getElementById('ir_num').value) || 4.5);
+      const awg = document.getElementById('awg').value;
+      const mah = Math.max(1000, parseFloat(document.getElementById('mah_num').value) || 4500);
+
+      const sparOdMm = Math.max(5, parseFloat(document.getElementById('sparOd_num').value) || 12);
+      const sparWallMm = Math.max(0.5, parseFloat(document.getElementById('sparWall_num').value) || 1.0);
+      const nLim = Math.max(2.0, parseFloat(document.getElementById('nLim_num').value) || 3.8);
+      const gearHMm = Math.max(60, parseFloat(document.getElementById('gearH_num').value) || 145);
+      const transAltM = Math.max(10, parseFloat(document.getElementById('transAlt_num').value) || 40);
+      const tiltRateDeg = Math.max(5, parseFloat(document.getElementById('tiltRate_num').value) || 18);
+      const deckPitchDeg = parseFloat(document.getElementById('deckPitch_num').value) || 3.5;
+
+      const winglet = document.getElementById('winglet').value;
+      const chute = document.getElementById('chute').value;
+      const sinkRateMs = Math.max(3.0, parseFloat(document.getElementById('sink_num').value) || 4.8);
+      const dropMode = document.getElementById('dropMode').value;
+      const dropXMm = parseFloat(document.getElementById('dropX_num').value) || 58;
+
+      document.getElementById('ySplitBox').style.opacity = (arch === 'y3' || arch === 'y6') ? '1' : '0.4';
+
+      // Atmosphere (ISA + Sutherland + Speed of Sound)
+      const tK = tempC + 273.15;
+      const pPa = 101325 * Math.pow(1 - (0.0065 * altM) / 288.15, 5.25588);
+      const rho = pPa / (287.058 * tK);
+      const mu = 1.716e-5 * Math.pow(tK / 273.15, 1.5) * ((273.15 + 110.4) / (tK + 110.4));
+      const speedSound = Math.sqrt(1.4 * 287.058 * tK);
+      const g = 9.80665, weightN = mtow * g;
+
+      // Wing & Tail Geometry + Winglet Effective Aspect Ratio (Hoerner/Whitcomb)
+      const af = AIRFOILS[afKey];
+      const wingArea = (span * span) / ar;
+      const wlArMult = winglet === 'blended' ? 1.152 : (winglet === 'endplate' ? 1.110 : (winglet === 'hoerner' ? 1.050 : 1.0));
+      const wlCd0Add = winglet === 'blended' ? 0.0014 : (winglet === 'endplate' ? 0.0022 : 0.0);
+      const wlMassG = winglet === 'blended' ? 28 : (winglet === 'endplate' ? 22 : (winglet === 'hoerner' ? 8 : 0));
+      const arEff = ar * wlArMult;
+
+      const rootChord = (2 * wingArea) / (span * (1 + taper));
+      const tipChord = taper * rootChord;
+      const mac = (2 / 3) * rootChord * ((1 + taper + taper * taper) / (1 + taper));
+      const yMac = (span / 6) * ((1 + 2 * taper) / (1 + taper));
+      const sweepRad = (sweepDeg * Math.PI) / 180;
+      const xMacLeMm = yMac * Math.tan(sweepRad) * 1000;
+
+      const tailArm = arch === 'tailsitter' ? 0 : 0.58 * span;
+      const vH = arch === 'tailsitter' ? 0 : 0.45;
+      const vV = arch === 'tailsitter' ? 0.025 : 0.042;
+      const sHorizTail = arch === 'tailsitter' ? 0 : (vH * wingArea * mac) / tailArm;
+      const sVertTail = arch === 'tailsitter' ? vV * wingArea : (vV * wingArea * span) / tailArm;
+
+      const npFracMac = arch === 'tailsitter' ? 0.28 : (0.25 + 0.31 * vH);
+      const targetCgFracMac = npFracMac - 0.12;
+      const xNpMm = xMacLeMm + npFracMac * mac * 1000;
+      const xTargetCgMm = xMacLeMm + targetCgFracMac * mac * 1000;
+
+      const chord75Mm = (rootChord - 0.75 * (rootChord - tipChord)) * 1000;
+      const thickRootMm = 0.992 * af.t * rootChord * 1000;
+      const thick75Mm = 0.992 * af.t * chord75Mm;
+      const skinClear75Mm = (thick75Mm - (sparOdMm + 2)) / 2; // +2mm outer fiberglass socket sleeve!
+
+      // 3D Aerodynamics (Active Winglet vs Plain-Tip Baseline for A/B Thesis Study)
+      const clAlpha3D = af.cla / (1 + af.cla / (Math.PI * arEff * af.e));
+      const clMax3D = af.clMax2D * 0.86;
+      let cd0Base = af.cd0 + (arch === 'quadplane' ? 0.012 : (arch === 'quadtilt' ? 0.005 : (arch === 'y3' ? 0.003 : (arch === 'y6' ? 0.006 : -0.004))));
+      if (propulsor === 'shrouded') cd0Base += 0.013;
+      if (propulsor === 'edf') cd0Base += 0.009;
+      const cd0 = cd0Base + wlCd0Add;
+      const kIndBase = 1 / (Math.PI * ar * af.e);
+      const kInd = 1 / (Math.PI * arEff * af.e);
+
+      const vStall = Math.sqrt((2 * weightN) / (rho * wingArea * clMax3D));
+      const vTrans = 1.20 * vStall;
+      const clMaxLD = Math.sqrt(cd0 / kInd);
+      const vMaxLD = Math.sqrt((2 * weightN) / (rho * wingArea * clMaxLD));
+      const clMinPow = Math.min(clMax3D * 0.94, Math.sqrt((3 * cd0) / kInd));
+      const vMinPower = Math.sqrt((2 * weightN) / (rho * wingArea * clMinPow));
+
+      const vCruise = Math.max(vStall * 1.12, vCruiseInput);
+      const clCruise = (2 * weightN) / (rho * vCruise * vCruise * wingArea);
+      const cdCruise = cd0 + kInd * clCruise * clCruise;
+      const ldCruise = clCruise / cdCruise;
+      const cdCruisePlain = cd0Base + kIndBase * clCruise * clCruise;
+      const ldCruisePlain = clCruise / cdCruisePlain;
+      const dragCruiseN = 0.5 * rho * vCruise * vCruise * wingArea * cdCruise;
+      const dragPlainN = 0.5 * rho * vCruise * vCruise * wingArea * cdCruisePlain;
+      const reCruise = (rho * vCruise * mac) / mu;
+      const reStall = (rho * vStall * mac) / mu;
+
+      // Rotor Split & Moment Arms
+      let frontShareEach = 1 / 3, rearShareTot = 1 / 3, nLiftMotors = 3, nTiltServos = 2, coaxFactor = 1;
+      if (arch === 'y3' || arch === 'y6') {
+        if (ySplit === 'equal') { frontShareEach = 1 / 3; rearShareTot = 1 / 3; }
+        else if (ySplit === 'balanced') { frontShareEach = 0.35; rearShareTot = 0.30; }
+        else { frontShareEach = 0.30; rearShareTot = 0.40; }
+        coaxFactor = arch === 'y6' ? 2 : 1;
+        nLiftMotors = arch === 'y3' ? 3 : 6;
+        nTiltServos = 2;
+      } else if (arch === 'quadplane') {
+        frontShareEach = 0.25; rearShareTot = 0.50; nLiftMotors = 4; nTiltServos = 0;
+      } else if (arch === 'quadtilt') {
+        frontShareEach = 0.25; rearShareTot = 0.50; nLiftMotors = 4; nTiltServos = 4;
+      } else {
+        frontShareEach = 0.50; rearShareTot = 0; nLiftMotors = 2; nTiltServos = 0;
+      }
+
+      const effPropDIn = propulsor === 'edf' ? Math.min(4.0, propDIn * 0.32) : propDIn;
+      const propDM = effPropDIn * 0.0254;
+      const propPM = propPIn * 0.0254;
+      const rearScale = (arch === 'y3' || arch === 'y6') ? Math.sqrt(rearShareTot / frontShareEach) : 1.0;
+      const rearPropDM = rearShareTot > 0 ? propDM * Math.max(0.84, Math.min(1.06, rearScale)) : 0;
+
+      const frontHoverMotorN = (weightN * frontShareEach) / coaxFactor;
+      const frontMaxMotorN = frontHoverMotorN * tw;
+
+      const diskArea = arch === 'tailsitter'
+        ? 2 * Math.PI * Math.pow(propDM / 2, 2)
+        : (arch === 'y3' || arch === 'y6')
+          ? 2 * Math.PI * Math.pow(propDM / 2, 2) + Math.PI * Math.pow(rearPropDM / 2, 2)
+          : 4 * Math.PI * Math.pow(propDM / 2, 2);
+
+      let etaHover = propulsor === 'edf' ? 0.29 : (propulsor === 'shrouded' ? 0.53 : 0.49);
+      if (arch === 'y6') etaHover *= 0.85;
+      const pHoverIdeal = Math.pow(weightN, 1.5) / Math.sqrt(2 * rho * diskArea);
+      const pHoverElec = pHoverIdeal / etaHover;
+
+      const pOverD = Math.max(0.35, Math.min(1.1, propPIn / Math.max(3, propDIn)));
+      const ctStatic = 0.088 + 0.068 * pOverD;
+      const rpsHover = Math.sqrt(frontHoverMotorN / (rho * ctStatic * Math.pow(propDM, 4)));
+      const rpmHover = rpsHover * 60;
+      const rpmMax = rpmHover * Math.sqrt(tw);
+      const vNom = cells * (chem === 'lipo' ? 3.7 : 3.6);
+      const idealKv = Math.round(rpmMax / (0.82 * vNom * 10)) * 10;
+      const vPitch85 = propulsor === 'edf' ? vCruise * 2.4 : (0.85 * (rpmMax / 60) * propPM);
+      const pitchRatio = vPitch85 / vCruise;
+
+      // Acoustics & Tip Mach
+      const vTipMax = ((rpmMax * 2 * Math.PI) / 60) * (propDM / 2);
+      const machTip = vTipMax / speedSound;
+      const hoverNoiseDba10m = 52 + 10 * Math.log10(Math.max(10, pHoverElec)) + 18 * machTip;
+
+      const etaCruise = propulsor === 'edf' ? 0.39 : (propulsor === 'shrouded' ? 0.53 : 0.62);
+      const pCruiseElec = (dragCruiseN * vCruise) / etaCruise + 8.5;
+
+      // Rotor Coordinates
+      const fuseHalfMm = Math.max(50, rootChord * 200);
+      const yRotorMm = Math.round(fuseHalfMm + propDM * 500 + 48);
+      let dFrontFromCgMm = 0, dRearFromCgMm = 0;
+      if (arch === 'y3' || arch === 'y6') {
+        dFrontFromCgMm = Math.round(Math.max(xTargetCgMm + 105, propDM * 640));
+        dRearFromCgMm = Math.round(dFrontFromCgMm * ((2 * frontShareEach) / rearShareTot));
+      } else if (arch === 'quadplane' || arch === 'quadtilt') {
+        const hb = Math.round(Math.max(propDM * 500 + 45, rootChord * 550 + propDM * 260));
+        dFrontFromCgMm = hb; dRearFromCgMm = hb;
+      } else {
+        dFrontFromCgMm = Math.round(xTargetCgMm + 25); dRearFromCgMm = 0;
+      }
+      const xFrontRotorMm = Math.round(xTargetCgMm - dFrontFromCgMm);
+      const xRearRotorMm = Math.round(xTargetCgMm + dRearFromCgMm);
+
+      // Component CG & 3D Inertia
+      const matMult = matType === 'balsa' ? 0.85 : (matType === 'lwpla' ? 1.28 : 1.0);
+      const totalWh = vNom * (mah / 1000);
+      const battMassG = Math.round((totalWh / (chem === 'lipo' ? 178 : 232)) * 1000);
+      const wingFoamG = Math.round(wingArea * 950 * matMult) + wlMassG;
+      const doM = sparOdMm / 1000, diM = Math.max(0.002, (sparOdMm - 2 * sparWallMm) / 1000);
+      const sparMassG = Math.round(((Math.PI * (doM * doM - diM * diM)) / 4) * (0.76 * span) * 1600 * 1000);
+      const fuseBoomsG = Math.round((205 + 92 * span) * matMult + (propulsor === 'shrouded' ? 170 : 0));
+      const tailG = arch === 'tailsitter' ? 35 : Math.round((sHorizTail + sVertTail) * 1100 * matMult);
+      const singleMotorEscG = Math.round(62 * Math.pow(frontMaxMotorN / 12, 0.72));
+      const totalMotors = arch === 'quadplane' ? 5 : nLiftMotors;
+      const nFrontUnits = arch === 'tailsitter' ? 2 : (arch === 'y6' ? 4 : 2);
+      const frontPodsG = nFrontUnits * singleMotorEscG + nTiltServos * 64;
+      const rearMotorsG = (totalMotors - nFrontUnits) * Math.round(singleMotorEscG * 0.94);
+      const fcAvionicsG = 185;
+
+      // Parachute Canopy, Shock Load & Canister Sizing
+      const cdChute = chute === 'toroidal' ? 1.55 : (chute === 'flat' ? 0.80 : 0);
+      const sChuteM2 = cdChute > 0 ? (2 * weightN) / (rho * cdChute * sinkRateMs * sinkRateMs) : 0;
+      const dChuteM = cdChute > 0 ? Math.sqrt((4 * sChuteM2) / Math.PI) : 0;
+      const chuteImpactJ = 0.5 * mtow * sinkRateMs * sinkRateMs;
+      const chuteShockN = cdChute > 0 ? 0.65 * 0.5 * rho * vCruise * vCruise * sChuteM2 * cdChute : 0;
+      const chuteSysMassG = cdChute > 0 ? Math.round(58 + sChuteM2 * 62) : 0; // ripstop nylon + Kevlar bridle + spring tube + micro servo
+      const chuteTubeOdMm = cdChute > 0 ? Math.round(38 + dChuteM * 14) : 0;
+
+      const defaultPayloadG = Math.max(0, Math.round(mtow * 1000 - (battMassG + wingFoamG + sparMassG + fuseBoomsG + tailG + frontPodsG + rearMotorsG + fcAvionicsG + chuteSysMassG)));
+
+      const defaultCg = [
+        { key:'wing',    name:`Wing Panels ${winglet !== 'none' ? '+ Winglets' : ''}`, massG:wingFoamG,  xMm:Math.round(xMacLeMm + 0.42 * mac * 1000), yMm:Math.round(spanMm * 0.25) },
+        { key:'spar',    name:`CF Wing Spar (Ã˜${sparOdMm}mm)`, massG:sparMassG, xMm:Math.round(xTargetCgMm),                  yMm:Math.round(spanMm * 0.20) },
+        { key:'fuse',    name:'Fuselage + Carbon Booms + Gear', massG:fuseBoomsG,xMm:Math.round(xTargetCgMm - 20),             yMm:Math.round(yRotorMm * 0.5) },
+        { key:'tail',    name:'Empennage (Tail + Servos)',     massG:tailG,     xMm:Math.round(xTargetCgMm + tailArm * 1000), yMm:120 },
+        { key:'frontM',  name:'Front Rotors + ESCs + Tilt',    massG:frontPodsG,xMm:xFrontRotorMm,                            yMm:yRotorMm },
+        { key:'rearM',   name:'Rear / Pusher Motor + ESC',     massG:rearMotorsG,xMm:arch==='quadplane'?Math.round(-rootChord*450):xRearRotorMm, yMm:arch==='quadtilt'?yRotorMm:25 },
+        { key:'fc',      name:'FC + M10 GPS + Digital Pitot',  massG:fcAvionicsG,xMm:Math.round(xTargetCgMm - 60),            yMm:35 },
+        ...(chuteSysMassG > 0 ? [{ key:'chute', name:`Parachute Pod (Ã˜${chuteTubeOdMm}mm)`, massG:chuteSysMassG, xMm:Math.round(xTargetCgMm + 12), yMm:25 }] : []),
+        { key:'payload', name:dropMode==='release' ? 'Belly Drop Cargo Pod' : 'Fixed Nose Sensor/Cam', massG:defaultPayloadG, xMm:Math.round(dropMode==='release' ? dropXMm : xTargetCgMm - 95), yMm:30 },
+        { key:'battery', name:`Pack (${cells}S ${mah}mAh)`,    massG:battMassG, xMm:Math.round(xTargetCgMm - 95),             yMm:28 }
+      ];
+      const cgItems = cgOverrides || defaultCg;
+      const actualMassG = cgItems.reduce((s, i) => s + i.massG, 0);
+      const actualMassKg = actualMassG / 1000;
+      const xActualCgMm = cgItems.reduce((s, i) => s + i.massG * i.xMm, 0) / Math.max(1, actualMassG);
+      const actualSmPct = ((xNpMm - xActualCgMm) / (mac * 1000)) * 100;
+
+      // Belly Payload-Drop Post-Release Transient Analysis
+      const payItem = cgItems.find(i => i.key === 'payload') || { massG: 0, xMm: dropXMm };
+      const postDropMassG = Math.max(200, actualMassG - (dropMode === 'release' ? payItem.massG : 0));
+      const xPostDropCgMm = dropMode === 'release' && payItem.massG > 0
+        ? (actualMassG * xActualCgMm - payItem.massG * payItem.xMm) / postDropMassG
+        : xActualCgMm;
+      const cgShiftOnDropMm = xPostDropCgMm - xActualCgMm;
+      const postDropSmPct = ((xNpMm - xPostDropCgMm) / (mac * 1000)) * 100;
+      const elevTrimJumpDeg = (cgShiftOnDropMm / (mac * 1000)) * clCruise * 36;
+      const vStallPostDrop = vStall * Math.sqrt(postDropMassG / Math.max(1, actualMassG));
+
+      let ixx = ((1 / 12) * (wingFoamG / 1000) * span * span) * ((1 + 3 * taper) / (2 * (1 + taper)));
+      let iyy = 0.004 * actualMassKg, izz = ixx;
+      cgItems.forEach(it => {
+        const mKg = it.massG / 1000, dx = (it.xMm - xActualCgMm) / 1000, dy = it.yMm / 1000, dz = 0.035;
+        if (it.key !== 'wing') ixx += mKg * (dy * dy + dz * dz);
+        iyy += mKg * (dx * dx + dz * dz);
+        if (it.key !== 'wing') izz += mKg * (dx * dx + dy * dy);
+      });
+
+      // Landing Gear Clearance & Rollover Angle
+      const fuseHeightMm = 85;
+      const cgHeightAboveGroundMm = gearHMm + fuseHeightMm * 0.55;
+      const cruisePropClearanceMm = (gearHMm + fuseHeightMm * 0.72) - (propDM * 500);
+      const rolloverDeg = (Math.atan2(yRotorMm, cgHeightAboveGroundMm) * 180) / Math.PI;
+      const tailStrikeDeg = (Math.atan2(gearHMm, Math.max(200, tailArm * 1000)) * 180) / Math.PI;
+
+      // Spanwise Schrenk Structural Arrays (25 stations from y=0 to b/2)
+      const nUlt = 1.5 * nLim;
+      const halfSpanM = span / 2;
+      const nSta = 24;
+      const dyM = halfSpanM / nSta;
+      const liftPerM = [], shearN = new Array(nSta + 1).fill(0), momentNm = new Array(nSta + 1).fill(0), deflMm = new Array(nSta + 1).fill(0);
+      const halfLiftUlt = 0.5 * nUlt * weightN - (wingFoamG + sparMassG) * 0.001 * g * nUlt * 0.5;
+      for (let i = 0; i <= nSta; i++) {
+        const eta = i / nSta;
+        const cLoc = rootChord * (1 - eta * (1 - taper));
+        const lPlan = (halfLiftUlt / (0.5 * wingArea)) * cLoc;
+        const lEllip = ((4 * halfLiftUlt) / (Math.PI * span)) * Math.sqrt(Math.max(0, 1 - eta * eta));
+        liftPerM.push(0.5 * (lPlan + lEllip));
+      }
+      for (let i = nSta - 1; i >= 0; i--) {
+        shearN[i] = shearN[i + 1] + 0.5 * (liftPerM[i] + liftPerM[i + 1]) * dyM;
+        momentNm[i] = momentNm[i + 1] + 0.5 * (shearN[i] + shearN[i + 1]) * dyM;
+      }
+      const iSparM4 = (Math.PI * (Math.pow(doM, 4) - Math.pow(diM, 4))) / 64;
+      const eCfPa = 115e9;
+      let slope = 0;
+      for (let i = 1; i <= nSta; i++) {
+        const ei = i / nSta <= 0.76 ? eCfPa * iSparM4 : 0.18 * eCfPa * iSparM4; // foam+carbon strip outboard of 76% spar!
+        slope += (0.5 * (momentNm[i - 1] + momentNm[i]) / ei) * dyM;
+        deflMm[i] = deflMm[i - 1] + slope * dyM * 1000;
+      }
+      const mRootNm = momentNm[0];
+      const sigmaSparMpa = ((mRootNm * (doM / 2)) / iSparM4) / 1e6;
+      const sparFos = 580 / sigmaSparMpa;
+
+      // Over-Center 4-Bar Linkage Curve (0..92 deg)
+      const propMassEstKg = propulsor === 'edf' ? 0.018 : 0.025 * Math.pow(propDM / 0.254, 2.25);
+      const iPolarProp = (1 / 12) * propMassEstKg * propDM * propDM;
+      const omegaMaxRad = (rpmMax * 2 * Math.PI) / 60;
+      const tauPeakGyroAeroNm = (iPolarProp * omegaMaxRad * 1.6 + frontMaxMotorN * (0.016 + 0.03 * propDM)) * coaxFactor;
+      const linkCurve = [];
+      let maxServoKgCm = 0;
+      for (let deg = 0; deg <= 92; deg += 4) {
+        // Toggle factor drops as servo horn approaches 168-deg over-center alignment near 92 deg!
+        const toggleSin = Math.sin(((168 - (92 - deg) * 1.15) * Math.PI) / 180);
+        const aeroLoadNm = tauPeakGyroAeroNm * (0.35 + 0.65 * Math.sin((deg * Math.PI) / 92));
+        const servoKgCm = nTiltServos > 0 ? Math.abs(aeroLoadNm * 0.75 * Math.max(0.18, toggleSin) * 2.5 * 10.197) : 0;
+        if (servoKgCm > maxServoKgCm) maxServoKgCm = servoKgCm;
+        linkCurve.push({ deg, servoKgCm });
+      }
+
+      // Dynamic Stability Derivatives, Eigenmodes & Hinge Moments
+      const cmAlpha = -clAlpha3D * ((xNpMm - xActualCgMm) / (mac * 1000));
+      const cnBeta = 0.075 + 1.85 * vV;
+      const clBeta = -(0.018 * dihedDeg + 0.022 + 0.12 * sweepRad);
+      const qCruise = 0.5 * rho * vCruise * vCruise;
+      const cmQ = -12.5 * vH * (tailArm / mac);
+      const omegaSpRad = Math.sqrt(Math.max(0.5, -(qCruise * wingArea * mac * cmAlpha) / iyy));
+      const zetaSp = Math.min(0.95, -(qCruise * wingArea * mac * mac * cmQ) / (4 * vCruise * iyy * omegaSpRad) + 0.28);
+      const periodPhugoidSec = (Math.PI * Math.SQRT2 * vCruise) / g;
+
+      // Control Surface Hinge Moments at V_D = 1.45 * V_cruise
+      const vDive = 1.45 * vCruise;
+      const qDive = 0.5 * rho * vDive * vDive;
+      const ailArea = 0.09 * wingArea, ailChord = 0.25 * mac;
+      const hingeAilKgCm = (qDive * ailArea * ailChord * 0.16 * 10.197 * 2.0); // 2x FoS
+      const tailSurfArea = Math.max(0.02, 0.30 * (sHorizTail + sVertTail * 0.5)), tailSurfChord = 0.30 * mac * 0.55;
+      const hingeTailKgCm = (qDive * tailSurfArea * tailSurfChord * 0.18 * 10.197 * 2.0);
+
+      // Hover Crosswind & Y3 Yaw-Torque Trim Angle
+      const sideAreaEst = 0.085 * span;
+      const maxTiltLatRad = (22 * Math.PI) / 180;
+      const maxCrosswindMs = Math.sqrt((weightN * Math.tan(maxTiltLatRad)) / (0.5 * rho * 1.15 * sideAreaEst));
+      const rearTorqueNm = rearShareTot > 0 ? ((weightN * rearShareTot) * propDM * 0.045) : 0;
+      const y3YawTrimDeg = (arch === 'y3') ? ((Math.atan2(rearTorqueNm / (2 * (yRotorMm / 1000)), weightN / 3) * 180) / Math.PI) : 0;
+
+      // ODE Transition Trajectory Run
+      const transSim = simulateTransitionODE({
+        arch, mtow, rho, wingArea, cl0: af.cl0, clAlpha3D, clMax3D, cd0, kInd,
+        vTrans, vCruise, pHoverElec, tw, tiltRateDeg, deckPitchDeg
+      });
+
+      // Mission, Wire Drop, Thermal Rise & IR Sag
+      const parallelP = chem === 'liion2p' ? 2 : 1;
+      const rPackOhm = (cells * (cellIrMohm / 1000)) / parallelP + 0.006;
+      const iHoverA = pHoverElec / vNom;
+      const iCruiseA = pCruiseElec / vNom;
+      const iPeakTakeoffA = (pHoverElec * Math.min(tw, 1.85)) / vNom;
+      const vLoadedMinCell = (cells * 3.75 - iPeakTakeoffA * rPackOhm) / cells;
+
+      const avgBoomWireM = (Math.max(yRotorMm, dRearFromCgMm) / 1000) + 0.18;
+      const iPerMotorHov = iHoverA / (arch === 'quadplane' ? 4 : nLiftMotors);
+      const wireDropV = 2 * avgBoomWireM * AWG_OHM_PER_M[awg] * iPerMotorHov * 1.8;
+      const motorLossHoverW = (pHoverElec / (arch === 'quadplane' ? 4 : nLiftMotors)) * 0.19;
+      const motorTempHoverC = tempC + motorLossHoverW * 1.15; // convective rotor downwash R_th ~ 1.15 C/W
+
+      const tClimbSec = transAltM / 2.5;
+      const pClimbW = pHoverElec * 1.18 + (weightN * 2.5) / etaHover;
+      const eClimbWh = pClimbW * (tClimbSec / 3600);
+      const eTransWh = (0.72 * pHoverElec) * (transSim.tComplete / 3600);
+      const eLoiterHovWh = pHoverElec * (60 / 3600);
+      const eLandWh = (pHoverElec * 0.88) * ((transAltM / 2.0 + 8) / 3600);
+      const usableWh = totalWh * 0.80;
+      const remCruiseWh = Math.max(0, usableWh - (0.15 + eClimbWh + eTransWh + eLoiterHovWh + eLandWh));
+      const tCruiseMin = (remCruiseWh / pCruiseElec) * 60;
+      const netRangeKm = (Math.max(2, vCruise - headwind) * (tCruiseMin * 60)) / 1000;
+
+      // Baseline Plain-Wingtip Cruise Power & Range for A/B Study
+      const pCruisePlainW = (dragPlainN * vCruise) / etaCruise + 8.5;
+      const tCruisePlainMin = (remCruiseWh / pCruisePlainW) * 60;
+      const netRangePlainKm = (Math.max(2, vCruise - headwind) * (tCruisePlainMin * 60)) / 1000;
+      const wlMomentPenaltyPct = winglet === 'blended' ? 3.8 : (winglet === 'endplate' ? 2.9 : (winglet === 'hoerner' ? 1.1 : 0.0));
+
+      D = {
+        arch, propulsor, ySplit, afKey, af, tailType, matType,
+        winglet, arEff, ldCruisePlain, pCruisePlainW, netRangePlainKm, wlMomentPenaltyPct,
+        chute, sinkRateMs, sChuteM2, dChuteM, chuteImpactJ, chuteShockN, chuteSysMassG, chuteTubeOdMm,
+        dropMode, dropXMm, payMassG: payItem.massG, postDropMassG, xPostDropCgMm, cgShiftOnDropMm, postDropSmPct, elevTrimJumpDeg, vStallPostDrop,
+        mtow, actualMassKg, actualMassG, spanMm, span, ar, taper, sweepDeg, dihedDeg, rootChord, tipChord, mac,
+        xMacLeMm, xNpMm, xTargetCgMm, xActualCgMm, actualSmPct,
+        tailArm, sHorizTail, sVertTail, yRotorMm, dFrontFromCgMm, dRearFromCgMm, xFrontRotorMm, xRearRotorMm,
+        sparOdMm, sparWallMm, thickRootMm, thick75Mm, skinClear75Mm, gearHMm, cruisePropClearanceMm, rolloverDeg, tailStrikeDeg,
+        altM, tempC, rho, mu, reStall, reCruise, headwind, machTip, hoverNoiseDba10m,
+        vStall, vTrans, vMinPower, vMaxLD, vCruise, clAlpha3D, clMax3D, cd0, kInd, clCruise, cdCruise, ldCruise, dragCruiseN,
+        tw, propDIn: effPropDIn, propPIn, propDM, rearPropDM, rpmHover, rpmMax, idealKv, vPitch85, pitchRatio,
+        pHoverElec, pCruiseElec, iHoverA, iCruiseA, iPeakTakeoffA,
+        cells, chem, mah, vNom, totalWh, usableWh, rPackOhm, vLoadedMinCell, awg, wireDropV, motorTempHoverC,
+        nLim, nUlt, shearN, momentNm, deflMm, mRootNm, sigmaSparMpa, sparFos,
+        nTiltServos, linkCurve, maxServoKgCm,
+        cmAlpha, cnBeta, clBeta, omegaSpRad, zetaSp, periodPhugoidSec, hingeAilKgCm, hingeTailKgCm, maxCrosswindMs, y3YawTrimDeg,
+        transSim, tClimbSec, pClimbW, eClimbWh, eTransWh, eLoiterHovWh, eLandWh, remCruiseWh, tCruiseMin, netRangeKm,
+        cgItems, ixx, iyy, izz, totalMotors
+      };
+
+      renderUI();
+    }
+
+    function pill(ok, warn, lbl, val) {
+      const col = ok ? 'var(--success)' : (warn ? 'var(--warning)' : 'var(--error)');
+      return `<div class="rounded border bg-[var(--card)] px-2 py-1 flex items-center justify-between" style="border-color:${col}">
+        <span class="text-[var(--muted-foreground)]">${lbl}</span>
+        <span class="font-mono font-semibold" style="color:${col}">${ok ? '&#10003;' : '&#9888;'} ${val}</span>
+      </div>`;
+    }
+
+    function renderUI() {
+      const smOk = D.actualSmPct >= 8 && D.actualSmPct <= 16;
+      const sparOk = D.sparFos >= 1.8 && D.skinClear75Mm >= 1.8;
+      const transOk = D.transSim.minZ >= -1.2;
+      const gearOk = D.cruisePropClearanceMm >= 35 && D.rolloverDeg >= 32;
+      const maxPackA = D.chem === 'liion1p' ? 45 : (D.chem === 'liion2p' ? 90 : (D.mah / 1000) * 55);
+      const elecOk = D.vLoadedMinCell >= 3.35 && D.iPeakTakeoffA <= maxPackA && D.motorTempHoverC < 80;
+      const pitchOk = D.pitchRatio >= 1.30 && D.pitchRatio <= 2.50;
+
+      document.getElementById('healthStrip').innerHTML = [
+        pill(transOk, D.transSim.minZ >= -3.0, 'Transition', `${D.transSim.minZ.toFixed(2)}m dip`),
+        pill(smOk, D.actualSmPct >= 5, 'Stability', `SM ${D.actualSmPct.toFixed(1)}%`),
+        pill(sparOk, D.sparFos >= 1.3 && D.skinClear75Mm >= 0.5, 'Spar & Rib', `FoS ${D.sparFos.toFixed(1)}`),
+        pill(gearOk, D.cruisePropClearanceMm >= 10, 'Prop Clear', `${D.cruisePropClearanceMm.toFixed(0)}mm`),
+        pill(pitchOk, D.pitchRatio >= 1.15, 'Pitch Match', `${D.pitchRatio.toFixed(2)}Ã— V_c`),
+        pill(elecOk, D.vLoadedMinCell >= 3.15, 'Sag & Temp', `${D.motorTempHoverC.toFixed(0)}Â°C`)
+      ].join('');
+
+      const wl = D.actualMassG / ((D.span * D.span / D.ar) * 100);
+      document.getElementById('kpiV').textContent = `${D.vStall.toFixed(1)} Â· ${D.vMinPower.toFixed(1)} Â· ${D.vMaxLD.toFixed(1)}`;
+      document.getElementById('kpiRho').textContent = `Ï ${D.rho.toFixed(3)} Â· Re ${(D.reCruise / 1000).toFixed(0)}k`;
+      document.getElementById('kpiLD').textContent = `L/D ${D.ldCruise.toFixed(1)} Â· Dip ${D.transSim.minZ.toFixed(2)}m`;
+      document.getElementById('kpiWingLoad').textContent = `${((D.span * D.span / D.ar) * 100).toFixed(1)} dmÂ² Â· ${wl.toFixed(1)} g/dmÂ²`;
+      document.getElementById('kpiPow').textContent = `${D.pHoverElec.toFixed(0)} W / ${D.pCruiseElec.toFixed(0)} W`;
+      document.getElementById('kpiAmps').textContent = `${D.iHoverA.toFixed(1)}A hov Â· ${D.iCruiseA.toFixed(1)}A crz`;
+      document.getElementById('kpiRange').textContent = `${D.netRangeKm.toFixed(1)} km (${D.tCruiseMin.toFixed(0)}m)`;
+      document.getElementById('kpiAcoustics').textContent = `~${D.hoverNoiseDba10m.toFixed(0)} dBA Â· M_tip ${D.machTip.toFixed(2)}`;
+
+      // Tab 1 Readouts
+      document.getElementById('orthoMetrics').innerHTML = `
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">Root/Tip: <b>${(D.rootChord*1000).toFixed(0)}/${(D.tipChord*1000).toFixed(0)}mm</b></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">CG / NP: <b>${D.xActualCgMm.toFixed(0)} / ${D.xNpMm.toFixed(0)}mm</b></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">Arms d_f/d_r: <b>${D.dFrontFromCgMm}/${D.dRearFromCgMm}mm</b></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">Prop Ground Clear: <b style="color:${gearOk?'var(--success)':'var(--error)'}">${D.cruisePropClearanceMm.toFixed(0)}mm</b></div>
+      `;
+      const rcb = document.getElementById('ribClearBadge');
+      rcb.style.color = D.skinClear75Mm >= 1.8 ? 'var(--success)' : 'var(--error)';
+      rcb.textContent = `75%-Span Foam Wall: ${D.skinClear75Mm.toFixed(1)} mm (with Ã˜${D.sparOdMm + 2}mm Sleeve)`;
+
+      // Tab 2 Transition Readouts
+      const tb = document.getElementById('transSimBadge');
+      tb.style.color = transOk ? 'var(--success)' : 'var(--warning)';
+      tb.textContent = `Handoff in ${D.transSim.tComplete.toFixed(1)} s Â· Max Alt Dip = ${D.transSim.minZ.toFixed(2)} m`;
+      document.getElementById('transMetrics').innerHTML = `
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]">V_trans Handoff: <b>${D.vTrans.toFixed(1)} m/s</b></div>
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]">Handoff Time: <b>${D.transSim.tComplete.toFixed(1)} s</b></div>
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]">Accel Corridor: <b>~${D.transSim.distToTrans.toFixed(0)} m</b></div>
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]">Altitude Dip: <b>${D.transSim.minZ.toFixed(2)} m</b></div>
+      `;
+
+      // Tab 3 Badges
+      document.getElementById('optSpeedsBadge').textContent = `V_loiter = ${D.vMinPower.toFixed(1)} m/s Â· V_maxLD = ${D.vMaxLD.toFixed(1)} m/s`;
+      document.getElementById('vnBadge').textContent = `Corner V* = ${(D.vStall * Math.sqrt(D.nLim)).toFixed(1)} m/s Â· Dive V_D = ${(1.45 * D.vCruise).toFixed(1)} m/s`;
+
+      // Tab 4 CG, Inertia & Gear
+      document.getElementById('cgTableBody').innerHTML = D.cgItems.map((it, idx) => `
+        <tr class="border-b border-[var(--card-border)]">
+          <td class="py-1 pr-2 font-sans">${it.name}</td>
+          <td class="py-1 px-2"><input type="number" step="5" value="${it.massG}" onchange="onCgEdit(${idx},'massG',this.value)" class="w-18 rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-right" /></td>
+          <td class="py-1 px-2"><input type="number" step="5" value="${it.xMm}" onchange="onCgEdit(${idx},'xMm',this.value)" class="w-18 rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-right" /></td>
+          <td class="py-1 px-2"><input type="number" step="5" value="${it.yMm}" onchange="onCgEdit(${idx},'yMm',this.value)" class="w-18 rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-right" /></td>
+          <td class="py-1 pl-2 text-right text-[var(--muted-foreground)]">${((it.massG * it.xMm) / 1000).toFixed(1)}</td>
+        </tr>
+      `).join('');
+      document.getElementById('cgSummaryStrip').innerHTML = `
+        <div>Built Mass: <b>${D.actualMassKg.toFixed(3)} kg</b> (Design ${D.mtow.toFixed(2)} kg)</div>
+        <div>Actual CG: <b>${D.xActualCgMm.toFixed(1)} mm</b> (Target ${D.xTargetCgMm.toFixed(1)} mm)</div>
+        <div>Static Margin: <b style="color:${smOk?'var(--success)':'var(--warning)'}">${D.actualSmPct.toFixed(1)}% MAC</b></div>
+      `;
+      document.getElementById('inertiaBoxes').innerHTML = `
+        <div>Roll  I_xx = <b>${D.ixx.toFixed(5)} kgÂ·mÂ²</b></div>
+        <div>Pitch I_yy = <b>${D.iyy.toFixed(5)} kgÂ·mÂ²</b></div>
+        <div>Yaw   I_zz = <b>${D.izz.toFixed(5)} kgÂ·mÂ²</b></div>
+      `;
+      document.getElementById('gearBoxes').innerHTML = `
+        <div>Cruise Prop Ground Clear: <b style="color:${gearOk?'var(--success)':'var(--error)'}">${D.cruisePropClearanceMm.toFixed(0)} mm</b> (min â‰¥ 35mm)</div>
+        <div>Lateral Rollover Angle: <b>${D.rolloverDeg.toFixed(1)}Â°</b> (target â‰¥ 32Â°)</div>
+        <div>Tail-Strike Pitch Angle: <b>${D.tailStrikeDeg.toFixed(1)}Â°</b></div>
+      `;
+
+      // Tab 5 Spanwise FEA & Linkage
+      document.getElementById('feaFosBadge').textContent = `Root Stress = ${D.sigmaSparMpa.toFixed(0)} MPa Â· FoS = ${D.sparFos.toFixed(2)} (${D.nUlt.toFixed(1)}G Ult)`;
+      document.getElementById('feaSparMetrics').innerHTML = `
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">Root Shear V_0: <b>${D.shearN[0].toFixed(1)} N</b></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">Root Moment M_0: <b>${D.mRootNm.toFixed(2)} NÂ·m</b></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">Ult Tip Defl Î´: <b>${D.deflMm[D.deflMm.length-1].toFixed(1)} mm</b></div>
+        <div class="p-1.5 rounded bg-[var(--background)] border border-[var(--card-border)]">1G Cruise Defl: <b>${(D.deflMm[D.deflMm.length-1]/D.nUlt).toFixed(1)} mm</b></div>
+      `;
+      document.getElementById('feaServoBadge').textContent = D.nTiltServos > 0
+        ? `Peak Mid-Tilt = ${D.maxServoKgCm.toFixed(1)} kgÂ·cm â†’ Drops to ${D.linkCurve[D.linkCurve.length-1].servoKgCm.toFixed(1)} kgÂ·cm @92Â° Lock!`
+        : 'Fixed Mounts (0 Servos)';
+
+      // Tab 6 Stability, Eigenmodes & Hinge Moments
+      document.getElementById('stabDerivBox').innerHTML = `
+        <div>Pitch Stiffness C_mÎ±: <b style="color:${D.cmAlpha<0?'var(--success)':'var(--error)'}">${D.cmAlpha.toFixed(3)} /rad</b> (must be &lt; 0)</div>
+        <div>Yaw Weathercock C_nÎ²: <b style="color:var(--success)">+${D.cnBeta.toFixed(3)} /rad</b> (target +0.08..+0.20)</div>
+        <div>Roll Dihedral C_lÎ²: <b>${D.clBeta.toFixed(3)} /rad</b> (negative = stable)</div>
+      `;
+      document.getElementById('eigenBox').innerHTML = `
+        <div>Short-Period Pitch f_sp: <b>${(D.omegaSpRad / (2 * Math.PI)).toFixed(2)} Hz</b> (Î¶ = ${D.zetaSp.toFixed(2)})</div>
+        <div>Phugoid Period T_ph: <b>${D.periodPhugoidSec.toFixed(1)} s</b></div>
+        <div>Hover 1P Notch Freq: <b>${(D.rpmHover / 60).toFixed(0)} Hz</b> (${D.rpmHover.toFixed(0)} RPM)</div>
+      `;
+      document.getElementById('hingeBox').innerHTML = `
+        <div>Aileron Servo @ V_D: <b>â‰¥ ${D.hingeAilKgCm.toFixed(2)} kgÂ·cm</b> (12g MG = 2.2 kgÂ·cm &#10003;)</div>
+        <div>Tail Servo @ V_D: <b>â‰¥ ${D.hingeTailKgCm.toFixed(2)} kgÂ·cm</b></div>
+        <div>Dive Speed V_D: <b>${(1.45 * D.vCruise).toFixed(1)} m/s</b> (${(1.45 * D.vCruise * 3.6).toFixed(0)} km/h)</div>
+      `;
+      document.getElementById('windAuthBox').innerHTML = `
+        <div>Max Position-Hold Crosswind: <b>${D.maxCrosswindMs.toFixed(1)} m/s</b> (${(D.maxCrosswindMs * 3.6).toFixed(0)} km/h)</div>
+        <div>Y3 Hover Yaw-Cancel Tilt: <b>Â±${D.y3YawTrimDeg.toFixed(2)}Â°</b> steady diff.</div>
+        <div>Cruise Headwind Margin: <b>${(D.vCruise - D.headwind).toFixed(1)} m/s</b> groundspeed</div>
+      `;
+
+      // Tab 7 Mission, Thermal & Wire
+      const mRows = [
+        ['1. Arm & Sensor Warmup', '20 s', '25 W', `${(25/D.vNom).toFixed(1)} A`, '0.15', '0.00 km'],
+        [`2. VTOL Climb (${document.getElementById('transAlt_num').value}m @2.5m/s)`, `${D.tClimbSec.toFixed(0)} s`, `${D.pClimbW.toFixed(0)} W`, `${(D.pClimbW/D.vNom).toFixed(1)} A`, D.eClimbWh.toFixed(2), '0.00 km'],
+        ['3. ODE Forward Transition', `${D.transSim.tComplete.toFixed(1)} s`, `${(0.72*D.pHoverElec).toFixed(0)} W`, `${(0.72*D.iHoverA).toFixed(1)} A`, D.eTransWh.toFixed(2), `${(D.transSim.distToTrans/1000).toFixed(2)} km`],
+        [`4. Cruise (âˆ’${D.headwind}m/s wind)`, `${D.tCruiseMin.toFixed(1)} min`, `${D.pCruiseElec.toFixed(0)} W`, `${D.iCruiseA.toFixed(1)} A`, D.remCruiseWh.toFixed(2), `${D.netRangeKm.toFixed(2)} km`],
+        ['5. Approach Hover Check', '60 s', `${D.pHoverElec.toFixed(0)} W`, `${D.iHoverA.toFixed(1)} A`, D.eLoiterHovWh.toFixed(2), '0.00 km'],
+        ['6. Vertical Descent & Land', `${(document.getElementById('transAlt_num').value/2+8).toFixed(0)} s`, `${(0.88*D.pHoverElec).toFixed(0)} W`, `${(0.88*D.iHoverA).toFixed(1)} A`, D.eLandWh.toFixed(2), '0.00 km'],
+        ['7. 20% Safety Reserve', '--', '--', '--', (D.totalWh*0.20).toFixed(2), 'Reserve']
+      ];
+      document.getElementById('missionTableBody').innerHTML = mRows.map(r => `
+        <tr class="border-b border-[var(--card-border)]">
+          <td class="py-1 font-sans">${r[0]}</td><td class="py-1">${r[1]}</td><td class="py-1">${r[2]}</td>
+          <td class="py-1">${r[3]}</td><td class="py-1">${r[4]}</td><td class="py-1 text-right">${r[5]}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('sagCard').innerHTML = `
+        <div class="font-sans font-semibold">Pack IR &amp; Burst Sag</div>
+        <div>R_pack = <b>${(D.rPackOhm*1000).toFixed(1)} mÎ©</b></div>
+        <div>Min Burst = <b style="color:${elecOk?'var(--success)':'var(--warning)'}">${D.vLoadedMinCell.toFixed(2)} V/cell</b></div>
+      `;
+      document.getElementById('thermalCard').innerHTML = `
+        <div class="font-sans font-semibold">Hover Motor Thermal</div>
+        <div>Est. Winding = <b style="color:${D.motorTempHoverC<75?'var(--success)':'var(--warning)'}">${D.motorTempHoverC.toFixed(0)} Â°C</b></div>
+        <div>Ambient = ${D.tempC}Â°C (max &lt; 85Â°C)</div>
+      `;
+      document.getElementById('wireCard').innerHTML = `
+        <div class="font-sans font-semibold">${D.awg} AWG Boom Drop</div>
+        <div>Peak Drop = <b>${D.wireDropV.toFixed(2)} V</b></div>
+        <div>Add <b>35V 470ÂµF</b> Low-ESR cap/ESC</div>
+      `;
+
+      // Tab 8 BOM & 10 Substituted Equations
+      const escA = Math.ceil(((D.iPeakTakeoffA / (D.totalMotors === 5 ? 4 : D.totalMotors)) * 1.35) / 5) * 5 + 5;
+      document.getElementById('bomBox').innerHTML = `
+        <div><b>Motors:</b> ${D.totalMotors}Ã— ~${D.idealKv} KV (${D.cells}S) + ${D.propDIn.toFixed(1)}Ã—${D.propPIn.toFixed(1)}" Props</div>
+        <div><b>ESCs:</b> ${D.totalMotors}Ã— ${escA}A BLHeli_32 / AM32 + 470ÂµF Caps</div>
+        <div><b>Tilt Pods:</b> ${D.nTiltServos}Ã— ${Math.max(15, Math.ceil(D.maxServoKgCm/5)*5)}kgÂ·cm MG Servos + Ã˜6mm Shaft + 686ZZ</div>
+        <div><b>Carbon:</b> Ã˜${D.sparOdMm}mm Roll-Wrapped Spar + 12mm/14mm Sq CF Booms</div>
+        <div><b>Autopilot:</b> SpeedyBee F405 Wing + M10 GPS + MS4525DO Pitot</div>
+        <div><b>Control Servos:</b> 4Ã— EMAX ES08MD II (12g Metal-Gear Digital)</div>
+      `;
+
+      const eqList = [
+        ['1. Air Density', `Ï = P / (RÂ·T) = ${D.rho.toFixed(4)} kg/mÂ³`],
+        ['2. Stall Speed', `V_s = âˆš(2W / ÏSC_Lmax) = ${D.vStall.toFixed(2)} m/s`],
+        ['3. 3D Lift Slope', `C_LÎ± = aâ‚€/(1 + aâ‚€/Ï€ARe) = ${D.clAlpha3D.toFixed(3)} /rad`],
+        ['4. Cruise Drag Polar', `C_D = ${D.cd0.toFixed(4)} + ${D.kInd.toFixed(4)}Â·C_LÂ² â†’ L/D = ${D.ldCruise.toFixed(2)}`],
+        ['5. Momentum Hover', `P_hov = W^1.5 / (âˆš(2ÏA)Â·Î·) = ${D.pHoverElec.toFixed(1)} W`],
+        ['6. Schrenk Spar Stress', `Ïƒ = M_0Â·c / I = ${D.sigmaSparMpa.toFixed(1)} MPa (FoS ${D.sparFos.toFixed(2)})`],
+        ['7. Static Margin', `SM = (x_NP âˆ’ x_CG)/MAC = ${D.actualSmPct.toFixed(1)}%`],
+        ['8. Pitch Stiffness', `C_mÎ± = âˆ’C_LÎ±Â·SM = ${D.cmAlpha.toFixed(3)} /rad`],
+        ['9. Short-Period Mode', `Ï‰_sp = âˆš(âˆ’qScÌ„C_mÎ±/I_yy) = ${D.omegaSpRad.toFixed(2)} rad/s`],
+        ['10. Phugoid Period', `T_ph = âˆš2Â·Ï€Â·V_c / g = ${D.periodPhugoidSec.toFixed(1)} s`]
+      ];
+      document.getElementById('eqGrid').innerHTML = eqList.map(([k, v]) => `
+        <div class="p-2 rounded bg-[var(--background)] border border-[var(--card-border)]"><b>${k}:</b> ${v}</div>
+      `).join('');
+
+      // Tab 8: Thesis Add-Ons (Winglet A/B, Belly Drop, Parachute, OpenSCAD)
+      const dRangeKm = D.netRangeKm - D.netRangePlainKm;
+      const dPowW = D.pCruisePlainW - D.pCruiseElec;
+      const wlB = document.getElementById('wlBadge');
+      wlB.style.color = D.winglet !== 'none' ? 'var(--success)' : 'var(--muted-foreground)';
+      wlB.textContent = D.winglet !== 'none' ? `+${dRangeKm.toFixed(2)} km Range` : 'Plain Tip Baseline';
+      document.getElementById('wlBox').innerHTML = `
+        <div>Effective AR: <b>${D.ar.toFixed(2)} &rarr; ${D.arEff.toFixed(2)}</b></div>
+        <div>Cruise L/D: <b>${D.ldCruisePlain.toFixed(2)} &rarr; ${D.ldCruise.toFixed(2)}</b> (+${(((D.ldCruise/D.ldCruisePlain)-1)*100).toFixed(1)}%)</div>
+        <div>Cruise Power Saved: <b>${dPowW >= 0 ? 'âˆ’' : '+'}${Math.abs(dPowW).toFixed(1)} W</b> (${D.netRangePlainKm.toFixed(1)} &rarr; ${D.netRangeKm.toFixed(1)} km)</div>
+        <div>Root Moment Penalty: <b>+${D.wlMomentPenaltyPct.toFixed(1)}%</b> (+${(D.mRootNm * D.wlMomentPenaltyPct / 100).toFixed(2)} NÂ·m)</div>
+      `;
+
+      const dropSafe = Math.abs(D.cgShiftOnDropMm) <= 6.0;
+      const drB = document.getElementById('dropBadge');
+      drB.style.color = dropSafe ? 'var(--success)' : 'var(--warning)';
+      drB.textContent = D.dropMode === 'release' ? `Î”CG = ${D.cgShiftOnDropMm >= 0 ? '+' : ''}${D.cgShiftOnDropMm.toFixed(1)} mm` : 'Fixed Payload';
+      document.getElementById('dropBox').innerHTML = D.dropMode === 'release' ? `
+        <div>Cargo Mass Released: <b>${D.payMassG} g</b> at X = <b>${D.dropXMm} mm</b></div>
+        <div>CG Shift on Release: <b style="color:${dropSafe?'var(--success)':'var(--warning)'}">${D.xActualCgMm.toFixed(1)} &rarr; ${D.xPostDropCgMm.toFixed(1)} mm</b></div>
+        <div>Post-Drop Static Margin: <b>${D.postDropSmPct.toFixed(1)}% MAC</b> (Î”Î´_elev = ${D.elevTrimJumpDeg.toFixed(2)}Â°)</div>
+        <div>Post-Drop Stall Speed: <b>${D.vStall.toFixed(1)} &rarr; ${D.vStallPostDrop.toFixed(1)} m/s</b></div>
+      ` : `<div class="font-sans text-[var(--muted-foreground)]">Payload set to Fixed Sensor/Camera. Switch <b>Payload Mode &rarr; Drop Cargo</b> in Section E to simulate in-flight cargo release transient!</div>`;
+
+      const chB = document.getElementById('chuteBadge');
+      chB.style.color = D.chute !== 'none' ? 'var(--success)' : 'var(--muted-foreground)';
+      chB.textContent = D.chute !== 'none' ? `Ã˜${D.dChuteM.toFixed(2)}m Canopy` : 'Disabled';
+      document.getElementById('chuteBox').innerHTML = D.chute !== 'none' ? `
+        <div>Canopy Area / Dia: <b>${D.sChuteM2.toFixed(2)} mÂ² (Ã˜${(D.dChuteM*1000).toFixed(0)} mm)</b> @ ${D.sinkRateMs} m/s</div>
+        <div>Touchdown Kinetic Energy: <b>${D.chuteImpactJ.toFixed(1)} J</b> (safe &lt; 35 J)</div>
+        <div>Opening Shock @ V_cruise: <b>${D.chuteShockN.toFixed(0)} N</b> (${(D.chuteShockN/(D.mtow*9.81)).toFixed(1)}G &rarr; â‰¥${Math.ceil(D.chuteShockN*2/9.81)}kg Kevlar)</div>
+        <div>Canister &amp; Total Mass: <b>Ã˜${D.chuteTubeOdMm}Ã—115 mm Â· ${D.chuteSysMassG} g</b> (CHUTE_ENABLE=1)</div>
+      ` : `<div class="font-sans text-[var(--muted-foreground)]">Parachute disabled. Select <b>Toroidal Canopy</b> in Section E to size emergency recovery for motor/servo failure.</div>`;
+
+      document.getElementById('scadSparSpan').textContent = D.sparOdMm;
+
+      drawActiveCanvases();
+    }
+
+    function onCgEdit(idx, field, val) {
+      if (!cgOverrides) cgOverrides = D.cgItems.map(it => ({ ...it }));
+      const num = parseFloat(val);
+      if (!isNaN(num)) { cgOverrides[idx][field] = num; calculate(); }
+    }
+    function resetCgTable() { cgOverrides = null; calculate(); }
+    function autoTrimBattery() {
+      if (!cgOverrides) cgOverrides = D.cgItems.map(it => ({ ...it }));
+      const bi = cgOverrides.findIndex(i => i.key === 'battery');
+      if (bi < 0 || cgOverrides[bi].massG <= 1) return;
+      const tot = cgOverrides.reduce((a, b) => a + b.massG, 0);
+      const rest = cgOverrides.reduce((a, b, idx) => idx === bi ? a : a + b.massG * b.xMm, 0);
+      cgOverrides[bi].xMm = Math.round(((tot * D.xTargetCgMm - rest) / cgOverrides[bi].massG) * 10) / 10;
+      calculate();
+    }
+
+    function colors() {
+      const s = getComputedStyle(document.documentElement);
+      return {
+        fg: s.getPropertyValue('--foreground').trim() || '#e5e7eb',
+        muted: s.getPropertyValue('--muted-foreground').trim() || '#9ca3af',
+        border: s.getPropertyValue('--card-border').trim() || '#374151',
+        primary: s.getPropertyValue('--primary').trim() || '#3b82f6',
+        success: s.getPropertyValue('--success').trim() || '#10b981',
+        warning: s.getPropertyValue('--warning').trim() || '#f59e0b',
+        error: s.getPropertyValue('--error').trim() || '#ef4444',
+        bg: s.getPropertyValue('--background').trim() || '#111827'
+      };
+    }
+
+    function drawActiveCanvases() {
+      if (activeTab === 'cad') { drawOrthoCanvas(); drawRibCanvas(); }
+      else if (activeTab === 'trans') { drawTransCanvas(); }
+      else if (activeTab === 'aero') { drawPvCanvas(); drawVnCanvas(); }
+      else if (activeTab === 'fea') { drawFeaCanvas(); drawLinkCanvas(); }
+    }
+
+    function drawOrthoCanvas() {
+      const c = document.getElementById('orthoCanvas');
+      if (!c || !D.span) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+      const isHov = viewMode === 'hover';
+
+      if (orthoView === 'top') {
+        const noseMm = Math.max(160, D.rootChord * 650);
+        const aftMm = Math.max(D.tailArm * 1000 + 150, D.xRearRotorMm + D.rearPropDM * 550, D.rootChord * 1100);
+        const fwdMm = Math.max(noseMm, -D.xFrontRotorMm + D.propDM * 550);
+        const sc = Math.min((W - 100) / D.spanMm, (H - 44) / (fwdMm + aftMm));
+        const cx = W / 2, leY = 22 + fwdMm * sc;
+        const hs = (D.spanMm / 2) * sc, rc = D.rootChord * 1000 * sc, tc = D.tipChord * 1000 * sc;
+        const sw = (D.spanMm / 2) * Math.tan((D.sweepDeg * Math.PI) / 180) * sc;
+
+        ctx.strokeStyle = col.border; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, H - 8); ctx.stroke(); ctx.setLineDash([]);
+
+        ctx.fillStyle = col.fg + '18'; ctx.strokeStyle = col.fg; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, leY); ctx.lineTo(cx + hs, leY + sw); ctx.lineTo(cx + hs, leY + sw + tc);
+        ctx.lineTo(cx, leY + rc); ctx.lineTo(cx - hs, leY + sw + tc); ctx.lineTo(cx - hs, leY + sw);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Carbon spar
+        const spY = leY + D.xTargetCgMm * sc;
+        ctx.strokeStyle = col.primary; ctx.lineWidth = Math.max(2.2, D.sparOdMm * sc);
+        ctx.beginPath(); ctx.moveTo(cx - hs * 0.76, spY); ctx.lineTo(cx + hs * 0.76, spY); ctx.stroke();
+
+        if (D.arch !== 'tailsitter') {
+          const fw = Math.max(12, D.rootChord * 380 * sc), ny = leY - noseMm * 0.65 * sc;
+          ctx.fillStyle = col.fg + '26'; ctx.strokeStyle = col.fg; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(cx - fw / 2, ny, fw, (leY + rc * 1.1) - ny, 6); ctx.fill(); ctx.stroke();
+          const ty = spY + D.tailArm * 1000 * sc;
+          const hts = Math.sqrt(Math.max(0.015, D.sHorizTail) * 4.0) * 1000 * sc, htc = Math.max(10, hts / 4);
+          ctx.strokeStyle = col.fg; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(cx, leY + rc * 1.1); ctx.lineTo(cx, Math.max(ty, leY + D.xRearRotorMm * sc)); ctx.stroke();
+          ctx.fillStyle = col.fg + '18'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(cx - hts / 2, ty - htc * 0.25, hts, htc, 3); ctx.fill(); ctx.stroke();
+        }
+
+        const rf = Math.max(8, D.propDM * 500 * sc), rr = Math.max(8, D.rearPropDM * 500 * sc);
+        const fy = leY + D.xFrontRotorMm * sc, ry = leY + D.xRearRotorMm * sc, lx = D.yRotorMm * sc;
+        const dr = (x, y, r, mode) => {
+          if (mode === 'lift') { ctx.fillStyle = col.primary + '24'; ctx.strokeStyle = col.primary; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+          else if (mode === 'fwd') { ctx.strokeStyle = col.success; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.stroke(); }
+          else { ctx.strokeStyle = col.muted; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+        };
+        if (D.arch === 'y3' || D.arch === 'y6') {
+          [-1, 1].forEach(s => { ctx.strokeStyle = col.warning; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(cx + s * lx, spY); ctx.lineTo(cx + s * lx, fy); ctx.stroke(); dr(cx + s * lx, fy, rf, isHov ? 'lift' : 'fwd'); });
+          dr(cx, ry, rr, isHov ? 'lift' : 'off');
+        } else if (D.arch === 'quadplane' || D.arch === 'quadtilt') {
+          [-1, 1].forEach(s => { ctx.strokeStyle = col.muted; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx + s * lx, fy); ctx.lineTo(cx + s * lx, ry); ctx.stroke(); dr(cx + s * lx, fy, rf, isHov ? 'lift' : (D.arch==='quadtilt'?'fwd':'off')); dr(cx + s * lx, ry, rf, isHov ? 'lift' : (D.arch==='quadtilt'?'fwd':'off')); });
+        } else {
+          [-1, 1].forEach(s => dr(cx + s * lx, fy, rf, isHov ? 'lift' : 'fwd'));
+        }
+
+        ctx.fillStyle = col.warning; ctx.beginPath(); ctx.arc(cx, leY + D.xActualCgMm * sc, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '11px monospace'; ctx.fillText(`TOP PLANFORM Â· Span ${D.spanMm}mm Â· CG ${D.xActualCgMm.toFixed(0)}mm`, 12, 18);
+      } else if (orthoView === 'side') {
+        // SIDE PROFILE WITH GROUND LINE, GEAR, TILT POD & V-TAIL
+        const totalXMm = Math.max(850, D.tailArm * 1000 + 360);
+        const sc = Math.min((W - 100) / totalXMm, 0.58);
+        const groundY = H - 30;
+        const fuseBotY = groundY - D.gearHMm * sc;
+        const wingY = fuseBotY - 78 * sc;
+        const rootLeX = 185;
+
+        // Ground line
+        ctx.strokeStyle = col.muted; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(30, groundY); ctx.lineTo(W - 30, groundY); ctx.stroke(); ctx.setLineDash([]);
+
+        // Fuselage + Boom + Tail
+        ctx.fillStyle = col.fg + '24'; ctx.strokeStyle = col.fg; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(rootLeX - 150 * sc, wingY, 410 * sc, 78 * sc, 10); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(rootLeX + 260 * sc, wingY + 22 * sc); ctx.lineTo(rootLeX + (D.xActualCgMm + D.tailArm * 1000 + 80) * sc, wingY + 22 * sc); ctx.stroke();
+
+        // V-Tail / Fin side projection
+        const tx = rootLeX + (D.xActualCgMm + D.tailArm * 1000) * sc;
+        ctx.fillStyle = col.fg + '18'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(tx - 20 * sc, wingY + 22 * sc);
+        ctx.lineTo(tx + 35 * sc, wingY - 125 * sc);
+        ctx.lineTo(tx + 95 * sc, wingY - 125 * sc);
+        ctx.lineTo(tx + 65 * sc, wingY + 22 * sc);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Wing Airfoil at +2 deg incidence
+        ctx.fillStyle = col.primary + '35'; ctx.strokeStyle = col.primary;
+        ctx.beginPath(); ctx.ellipse(rootLeX + D.rootChord * 500 * sc, wingY - 4, D.rootChord * 500 * sc, D.thickRootMm * 0.5 * sc, -0.035, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Landing gear strut
+        const gx = rootLeX + D.xTargetCgMm * sc;
+        ctx.strokeStyle = col.fg; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(gx, fuseBotY); ctx.lineTo(gx - 8, groundY); ctx.stroke();
+
+        // Belly Drop Cargo Pod + Top Parachute Canister (when enabled)
+        if (D.dropMode === 'release' && D.payMassG > 0) {
+          const dx = rootLeX + D.dropXMm * sc;
+          ctx.fillStyle = col.warning + '40'; ctx.strokeStyle = col.warning; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(dx - 28 * sc, fuseBotY, 56 * sc, 24 * sc, 5); ctx.fill(); ctx.stroke();
+        }
+        if (D.chute !== 'none') {
+          const chx = rootLeX + (D.xTargetCgMm + 12) * sc;
+          ctx.fillStyle = col.error + '35'; ctx.strokeStyle = col.error; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(chx - 18 * sc, wingY - 22 * sc, 36 * sc, 22 * sc, 3); ctx.fill(); ctx.stroke();
+        }
+
+        // Front Rotor Disk (Vertical in Cruise vs Horizontal in Hover!)
+        const fx = rootLeX + D.xFrontRotorMm * sc, fy = wingY + 12 * sc;
+        const rPx = D.propDM * 500 * sc;
+        ctx.strokeStyle = isHov ? col.primary : col.success; ctx.lineWidth = 3;
+        ctx.beginPath();
+        if (isHov) { ctx.moveTo(fx - rPx, fy - 16); ctx.lineTo(fx + rPx, fy - 16); }
+        else { ctx.moveTo(fx - 12, fy - rPx); ctx.lineTo(fx - 12, fy + rPx); }
+        ctx.stroke();
+
+        ctx.font = '11px monospace'; ctx.fillStyle = col.warning;
+        ctx.fillText(`SIDE PROFILE Â· Prop Ground Clear = ${D.cruisePropClearanceMm.toFixed(0)}mm Â· Tail-Strike = ${D.tailStrikeDeg.toFixed(1)}Â°`, 12, 18);
+      } else {
+        // FRONT ELEVATION VIEW WITH DIHEDRAL, WINGLETS, V-TAIL & ROLLOVER CONE
+        const sc = Math.min((W - 110) / D.spanMm, 0.42);
+        const cx = W / 2, groundY = H - 26;
+        const fuseBotY = groundY - D.gearHMm * sc, wingY = fuseBotY - 78 * sc;
+        const hs = (D.spanMm / 2) * sc, dihRise = hs * Math.tan((D.dihedDeg * Math.PI) / 180);
+
+        ctx.strokeStyle = col.muted; ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(40, groundY); ctx.lineTo(W - 40, groundY); ctx.stroke(); ctx.setLineDash([]);
+
+        // Dihedral wings + Optional Blended Winglets
+        ctx.strokeStyle = col.fg; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(cx - hs, wingY - dihRise); ctx.lineTo(cx, wingY); ctx.lineTo(cx + hs, wingY - dihRise); ctx.stroke();
+        if (D.winglet === 'blended' || D.winglet === 'endplate') {
+          const wlH = D.spanMm * 0.08 * sc;
+          const cant = D.winglet === 'blended' ? wlH * 0.25 : 0;
+          ctx.strokeStyle = col.primary; ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cx - hs, wingY - dihRise); ctx.lineTo(cx - hs - cant, wingY - dihRise - wlH);
+          ctx.moveTo(cx + hs, wingY - dihRise); ctx.lineTo(cx + hs + cant, wingY - dihRise - wlH);
+          ctx.stroke();
+        }
+
+        // Fuselage pod
+        ctx.fillStyle = col.fg + '26'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(cx - 50 * sc, wingY, 100 * sc, 78 * sc, 6); ctx.fill(); ctx.stroke();
+
+        // V-Tail dihedral projection
+        if (D.arch !== 'tailsitter') {
+          ctx.strokeStyle = col.muted; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(cx - 190 * sc, wingY - 95 * sc); ctx.lineTo(cx, wingY + 15 * sc); ctx.lineTo(cx + 190 * sc, wingY - 95 * sc); ctx.stroke();
+        }
+
+        // Gear legs + Front Rotors at Y = Â±yRotorMm
+        const lx = D.yRotorMm * sc, rPx = D.propDM * 500 * sc;
+        [-1, 1].forEach(s => {
+          ctx.strokeStyle = col.fg; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(cx + s * lx, wingY + 12 * sc); ctx.lineTo(cx + s * lx, groundY); ctx.stroke();
+          ctx.strokeStyle = isHov ? col.primary : col.success;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          if (isHov) { ctx.moveTo(cx + s * lx - rPx, wingY - 10); ctx.lineTo(cx + s * lx + rPx, wingY - 10); }
+          else { ctx.arc(cx + s * lx, wingY + 12 * sc, rPx, 0, Math.PI * 2); }
+          ctx.stroke();
+        });
+
+        ctx.font = '11px monospace'; ctx.fillStyle = col.warning;
+        ctx.fillText(`FRONT ELEVATION Â· Dihedral ${D.dihedDeg}Â° Â· Gear Track ${(2*D.yRotorMm)}mm Â· Rollover Angle ${D.rolloverDeg.toFixed(1)}Â°`, 12, 18);
+      }
+    }
+
+    function drawRibCanvas() {
+      const c = document.getElementById('ribCanvas');
+      if (!c || !D.af) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+
+      const chordMm = (D.rootChord - 0.75 * (D.rootChord - D.tipChord)) * 1000;
+      const sc = Math.min((W - 90) / chordMm, (H - 42) / (chordMm * 0.24));
+      const x0 = 45, y0 = H * 0.56;
+      const { upper, lower } = airfoilCoords(D.af, 55);
+
+      ctx.fillStyle = col.fg + '18'; ctx.strokeStyle = col.fg; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      upper.forEach(([xc, yc], i) => i === 0 ? ctx.moveTo(x0 + xc * chordMm * sc, y0 - yc * chordMm * sc) : ctx.lineTo(x0 + xc * chordMm * sc, y0 - yc * chordMm * sc));
+      for (let i = lower.length - 1; i >= 0; i--) ctx.lineTo(x0 + lower[i][0] * chordMm * sc, y0 - lower[i][1] * chordMm * sc);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Spar + Sleeve at 27%c and Anti-rotation pin at 70%c
+      const sx = x0 + 0.27 * chordMm * sc, sy = y0 - D.af.m * 0.85 * chordMm * sc;
+      ctx.strokeStyle = col.warning; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(sx, sy, ((D.sparOdMm + 2) / 2) * sc, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = D.skinClear75Mm >= 1.5 ? col.primary : col.error;
+      ctx.beginPath(); ctx.arc(sx, sy, (D.sparOdMm / 2) * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col.bg;
+      ctx.beginPath(); ctx.arc(sx, sy, Math.max(1, ((D.sparOdMm - 2 * D.sparWallMm) / 2) * sc), 0, Math.PI * 2); ctx.fill();
+
+      const px = x0 + 0.70 * chordMm * sc, py = y0 - D.af.m * 0.45 * chordMm * sc;
+      ctx.fillStyle = col.success; ctx.beginPath(); ctx.arc(px, py, 3 * sc, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = col.muted; ctx.font = '11px monospace';
+      ctx.fillText(`${D.af.name} 75%-Span Rib (${chordMm.toFixed(0)}mm) Â· Ã˜${D.sparOdMm}mm Spar + Ã˜${D.sparOdMm+2}mm Sleeve + Ã˜6mm Pin`, 14, 18);
+    }
+
+    function drawTransCanvas() {
+      const c = document.getElementById('transCanvas');
+      if (!c || !D.transSim) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+      const padL = 48, padR = 48, padT = 22, padB = 28;
+      const samples = D.transSim.samples;
+      const vMax = Math.max(25, D.vCruise * 1.25);
+
+      const xOf = t => padL + (t / 15) * (W - padL - padR);
+      const yOfV = v => H - padB - (v / vMax) * (H - padT - padB);
+      const yOfZ = z => H - padB - ((z + 8) / 14) * (H - padT - padB); // -8m to +6m band
+
+      ctx.strokeStyle = col.border;
+      ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+
+      // Zero-altitude reference line
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, yOfZ(0)); ctx.lineTo(W - padR, yOfZ(0)); ctx.stroke();
+      // V_trans line
+      ctx.strokeStyle = col.warning + '88';
+      ctx.beginPath(); ctx.moveTo(padL, yOfV(D.vTrans)); ctx.lineTo(W - padR, yOfV(D.vTrans)); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Airspeed V(t)
+      ctx.strokeStyle = col.primary; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      samples.forEach((s, i) => i === 0 ? ctx.moveTo(xOf(s.t), yOfV(s.vx)) : ctx.lineTo(xOf(s.t), yOfV(s.vx)));
+      ctx.stroke();
+
+      // Wing Lift Share % (scaled 0..100% across chart height)
+      ctx.strokeStyle = col.success; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      samples.forEach((s, i) => {
+        const y = H - padB - (s.wingShare / 100) * (H - padT - padB);
+        i === 0 ? ctx.moveTo(xOf(s.t), y) : ctx.lineTo(xOf(s.t), y);
+      });
+      ctx.stroke();
+
+      // Altitude Change z(t)
+      ctx.strokeStyle = col.error; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      samples.forEach((s, i) => i === 0 ? ctx.moveTo(xOf(s.t), yOfZ(Math.max(-7.8, Math.min(5.8, s.z)))) : ctx.lineTo(xOf(s.t), yOfZ(Math.max(-7.8, Math.min(5.8, s.z)))));
+      ctx.stroke();
+
+      ctx.font = '11px monospace';
+      ctx.fillStyle = col.primary; ctx.fillText(`Blue: Airspeed V(t) [0â†’${D.vCruise.toFixed(1)}m/s]`, padL + 8, 16);
+      ctx.fillStyle = col.success; ctx.fillText(`Green: Wing Lift Share [0â†’100%]`, padL + 250, 16);
+      ctx.fillStyle = col.error;   ctx.fillText(`Red: Alt Î”z(t) [Min ${D.transSim.minZ.toFixed(2)}m]`, padL + 485, 16);
+      ctx.fillStyle = col.muted;   ctx.fillText(`0s`, padL, H - 8); ctx.fillText(`15s`, W - padR - 20, H - 8);
+    }
+
+    function drawPvCanvas() {
+      const c = document.getElementById('pvCanvas');
+      if (!c || !D.vStall) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+      const padL = 48, padR = 36, padT = 20, padB = 28;
+      const vMax = Math.max(32, D.vCruise * 1.55), pMax = Math.max(D.pHoverElec * 1.15, D.pCruiseElec * 2.5);
+      const xOf = v => padL + (v / vMax) * (W - padL - padR);
+      const yOf = p => H - padB - Math.min(1, p / pMax) * (H - padT - padB);
+
+      ctx.strokeStyle = col.border;
+      ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+      ctx.fillStyle = col.warning + '16';
+      ctx.fillRect(padL, padT, xOf(D.vTrans) - padL, H - padT - padB);
+
+      ctx.strokeStyle = col.warning; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let v = 0; v <= D.vTrans; v += 0.5) {
+        const fw = Math.pow(v / D.vTrans, 2);
+        const p = D.pHoverElec * (1 - 0.72 * fw) + D.pCruiseElec * fw * 0.5;
+        v === 0 ? ctx.moveTo(xOf(v), yOf(p)) : ctx.lineTo(xOf(v), yOf(p));
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = col.primary; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      const weightN = D.mtow * 9.80665, area = (D.span * D.span) / D.ar, eta = D.propulsor === 'edf' ? 0.39 : 0.62;
+      for (let v = D.vStall * 0.96; v <= vMax; v += 0.4) {
+        const cl = (2 * weightN) / (D.rho * v * v * area), cd = D.cd0 + D.kInd * cl * cl;
+        const p = (0.5 * D.rho * v * v * area * cd * v) / eta + 8.5;
+        v <= D.vStall * 0.97 ? ctx.moveTo(xOf(v), yOf(p)) : ctx.lineTo(xOf(v), yOf(p));
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = col.success; ctx.beginPath(); ctx.arc(xOf(D.vCruise), yOf(D.pCruiseElec), 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '11px monospace'; ctx.fillText(`Cruise ${D.vCruise.toFixed(1)}m/s (${D.pCruiseElec.toFixed(0)}W)`, xOf(D.vCruise) - 40, yOf(D.pCruiseElec) - 9);
+    }
+
+    function drawVnCanvas() {
+      const c = document.getElementById('vnCanvas');
+      if (!c || !D.vStall) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+      const padL = 48, padR = 30, padT = 16, padB = 26;
+      const vDive = 1.45 * D.vCruise, vMax = vDive * 1.12, nMax = D.nLim + 1.3, nMin = -2.5, nNeg = -0.45 * D.nLim;
+      const xOf = v => padL + (v / vMax) * (W - padL - padR);
+      const yOf = n => padT + ((nMax - n) / (nMax - nMin)) * (H - padT - padB);
+
+      ctx.strokeStyle = col.border;
+      ctx.beginPath(); ctx.moveTo(padL, yOf(0)); ctx.lineTo(W - padR, yOf(0)); ctx.stroke();
+
+      const vc = D.vStall * Math.sqrt(D.nLim), vnc = D.vStall * Math.sqrt(Math.abs(nNeg) / 0.65);
+      ctx.fillStyle = col.primary + '16'; ctx.strokeStyle = col.primary; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(xOf(0), yOf(0));
+      for (let v = 0; v <= Math.min(vc, vDive); v += 0.5) ctx.lineTo(xOf(v), yOf(Math.min(D.nLim, Math.pow(v / D.vStall, 2))));
+      ctx.lineTo(xOf(vDive), yOf(D.nLim)); ctx.lineTo(xOf(vDive), yOf(nNeg));
+      for (let v = Math.min(vnc, vDive); v >= 0; v -= 0.5) ctx.lineTo(xOf(v), yOf(Math.max(nNeg, -0.65 * Math.pow(v / D.vStall, 2))));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      const dn = (D.rho * D.vCruise * D.clAlpha3D * 7.5 * ((D.span * D.span) / D.ar)) / (2 * D.mtow * 9.80665);
+      ctx.strokeStyle = col.warning; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(xOf(0), yOf(1)); ctx.lineTo(xOf(D.vCruise), yOf(1 + dn)); ctx.moveTo(xOf(0), yOf(1)); ctx.lineTo(xOf(D.vCruise), yOf(1 - dn)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = '11px monospace'; ctx.fillStyle = col.warning;
+      ctx.fillText(`Â±7.5m/s Gust (${(1 + dn).toFixed(2)}G @ V_c)`, xOf(D.vCruise) - 85, yOf(1 + dn) - 6);
+    }
+
+    function drawFeaCanvas() {
+      const c = document.getElementById('feaCanvas');
+      if (!c || !D.shearN) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+      const padL = 46, padR = 36, padT = 22, padB = 26, N = D.shearN.length - 1;
+      const xOf = i => padL + (i / N) * (W - padL - padR);
+      const yNorm = frac => H - padB - frac * (H - padT - padB);
+
+      ctx.strokeStyle = col.border;
+      ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+
+      const plotArr = (arr, maxV, color) => {
+        ctx.strokeStyle = color; ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        arr.forEach((v, i) => i === 0 ? ctx.moveTo(xOf(i), yNorm(v / Math.max(0.01, maxV))) : ctx.lineTo(xOf(i), yNorm(v / Math.max(0.01, maxV))));
+        ctx.stroke();
+      };
+      plotArr(D.shearN, D.shearN[0], col.warning);
+      plotArr(D.momentNm, D.momentNm[0], col.primary);
+      plotArr(D.deflMm, D.deflMm[N], col.success);
+
+      ctx.font = '11px monospace';
+      ctx.fillStyle = col.warning; ctx.fillText(`Yellow: Shear V(y) [0..${D.shearN[0].toFixed(0)}N]`, padL + 8, 16);
+      ctx.fillStyle = col.primary; ctx.fillText(`Blue: Moment M(y) [0..${D.mRootNm.toFixed(1)}NÂ·m]`, padL + 245, 16);
+      ctx.fillStyle = col.success; ctx.fillText(`Green: Deflection Î´(y) [0..${D.deflMm[N].toFixed(1)}mm]`, padL + 495, 16);
+      ctx.fillStyle = col.muted; ctx.fillText(`Root y=0`, padL, H - 8); ctx.fillText(`Wingtip y=${(D.spanMm/2).toFixed(0)}mm`, W - padR - 115, H - 8);
+    }
+
+    function drawLinkCanvas() {
+      const c = document.getElementById('linkCanvas');
+      if (!c || !D.linkCurve) return;
+      const ctx = c.getContext('2d'), W = c.width, H = c.height, col = colors();
+      ctx.clearRect(0, 0, W, H);
+      const padL = 46, padR = 36, padT = 20, padB = 26;
+      const maxT = Math.max(10, D.maxServoKgCm * 1.15);
+      const xOf = deg => padL + (deg / 92) * (W - padL - padR);
+      const yOf = tq => H - padB - (tq / maxT) * (H - padT - padB);
+
+      ctx.strokeStyle = col.border;
+      ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+      ctx.strokeStyle = col.primary; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      D.linkCurve.forEach((pt, i) => i === 0 ? ctx.moveTo(xOf(pt.deg), yOf(pt.servoKgCm)) : ctx.lineTo(xOf(pt.deg), yOf(pt.servoKgCm)));
+      ctx.stroke();
+
+      ctx.font = '11px monospace'; ctx.fillStyle = col.muted;
+      ctx.fillText(`0Â° Hover`, padL, H - 8);
+      ctx.fillText(`45Â° Mid-Trans (Peak ${D.maxServoKgCm.toFixed(1)} kgÂ·cm)`, xOf(34), 15);
+      ctx.fillStyle = col.success;
+      ctx.fillText(`92Â° Over-Center Cruise Lock`, W - padR - 180, H - 8);
+    }
+
+    // --- DIRECT CAD & SIMULATION FILE GENERATORS ---
+    function dl(name, text) {
+      const b = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const u = URL.createObjectURL(b), a = document.createElement('a');
+      a.href = u; a.download = name; document.body.appendChild(a); a.click();
+      document.body.removeChild(a); URL.revokeObjectURL(u);
+    }
+
+    function downloadRibDxf() {
+      const { upper, lower } = airfoilCoords(D.af, 60);
+      const pts = [...upper.slice().reverse(), ...lower.slice(1)];
+      const entities = [];
+      const addRib = (chordMm, yOffsetMm, layer) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const x1 = (pts[i][0] * chordMm).toFixed(3), y1 = (pts[i][1] * chordMm + yOffsetMm).toFixed(3);
+          const x2 = (pts[i+1][0] * chordMm).toFixed(3), y2 = (pts[i+1][1] * chordMm + yOffsetMm).toFixed(3);
+          entities.push(`0\nLINE\n8\n${layer}\n10\n${x1}\n20\n${y1}\n30\n0.0\n11\n${x2}\n21\n${y2}\n31\n0.0`);
+        }
+        // Main Spar Outer Sleeve Circle at 27%c + Anti-Rotation 6mm Pin at 70%c
+        const sx = (0.27 * chordMm).toFixed(3), sy = (D.af.m * 0.85 * chordMm + yOffsetMm).toFixed(3);
+        entities.push(`0\nCIRCLE\n8\nSPAR_SLEEVE\n10\n${sx}\n20\n${sy}\n30\n0.0\n40\n${((D.sparOdMm + 2) / 2).toFixed(3)}`);
+        const px = (0.70 * chordMm).toFixed(3), py = (D.af.m * 0.45 * chordMm + yOffsetMm).toFixed(3);
+        entities.push(`0\nCIRCLE\n8\nANTI_ROT_PIN\n10\n${px}\n20\n${py}\n30\n0.0\n40\n3.050`);
+      };
+      addRib(D.rootChord * 1000, 0, 'ROOT_RIB');
+      addRib(D.tipChord * 1000, -120, 'TIP_RIB');
+      const dxf = `0\nSECTION\n2\nENTITIES\n${entities.join('\n')}\n0\nENDSEC\n0\nEOF\n`;
+      dl(`${D.afKey}_Root${(D.rootChord*1000).toFixed(0)}_Tip${(D.tipChord*1000).toFixed(0)}_Ribs.dxf`, dxf);
+    }
+
+    function downloadAirfoilDat() {
+      const { upper, lower } = airfoilCoords(D.af, 50);
+      const pts = [...upper.slice().reverse(), ...lower.slice(1)];
+      const lines = [D.af.name, ...pts.map(([x, y]) => `  ${x.toFixed(6)}  ${y.toFixed(6)}`)];
+      dl(`${D.afKey}.dat`, lines.join('\n'));
+    }
+
+    function downloadSolidworksCsv() {
+      const { upper, lower } = airfoilCoords(D.af, 60);
+      const pts = [...upper.slice().reverse(), ...lower.slice(1)];
+      const cMm = D.rootChord * 1000;
+      const lines = ['X_mm,Y_mm,Z_mm', ...pts.map(([x, y]) => `${(x * cMm).toFixed(4)},${(y * cMm).toFixed(4)},0.0000`)];
+      dl(`${D.afKey}_Root_${cMm.toFixed(0)}mm_XYZ.csv`, lines.join('\n'));
+    }
+
+    function downloadArduParam() {
+      const fc = D.arch === 'y3' ? 7 : (D.arch === 'y6' ? 5 : (D.arch === 'tailsitter' ? 10 : 1));
+      const tm = D.arch === 'y3' ? 3 : (D.arch === 'y6' || D.arch === 'quadtilt' ? 15 : 0);
+      const tt = (D.arch === 'y3' || D.arch === 'y6') ? 2 : 0;
+      const p = [
+        `# ArduPilot Complete Parameter & S1-S9 Mapping (${D.arch.toUpperCase()})`,
+        `Q_ENABLE,1`, `Q_FRAME_CLASS,${fc}`, `Q_TILT_ENABLE,${tm > 0 ? 1 : 0}`, `Q_TILT_MASK,${tm}`, `Q_TILT_TYPE,${tt}`,
+        `Q_TILT_MAX,45`, `Q_TILT_RATE_UP,${document.getElementById('tiltRate_num').value}`, `Q_TILT_RATE_DN,18`,
+        `Q_TAILSIT_ENABLE,${D.arch === 'tailsitter' ? 1 : 0}`,
+        `Q_M_THST_HOVER,${(1 / D.tw).toFixed(3)}`,
+        `ARSPD_FBW_MIN,${Math.ceil(D.vTrans)}`, `Q_ASSIST_SPEED,${D.vTrans.toFixed(1)}`, `TRIM_ARSPD_CM,${Math.round(D.vCruise * 100)}`,
+        `SERVO1_FUNCTION,4`, `SERVO2_FUNCTION,4`,
+        `SERVO3_FUNCTION,${D.tailType === 'vtail' ? 79 : 19}`, `SERVO4_FUNCTION,${D.tailType === 'vtail' ? 80 : 21}`,
+        `SERVO5_FUNCTION,33`, `SERVO6_FUNCTION,34`, `SERVO7_FUNCTION,36`,
+        ...(D.arch === 'y3' ? [`SERVO8_FUNCTION,75`, `SERVO9_FUNCTION,76`] : []),
+        `INS_HNTCH_ENABLE,1`, `INS_HNTCH_FREQ,${Math.round(D.rpmHover / 60)}`,
+        ...(D.chute !== 'none' ? [`CHUTE_ENABLE,1`, `CHUTE_TYPE,10`, `CHUTE_ALT_MIN,15`, `CHUTE_CRT_SINK,4.0`, `SERVO10_FUNCTION,27`] : []),
+        `BATT_CAPACITY,${D.mah}`, `BATT_CRT_VOLT,${(D.cells * 3.35).toFixed(2)}`
+      ];
+      dl(`ardupilot_${D.arch}_complete.param`, p.join('\n'));
+    }
+
+    function downloadOpenScadCad() {
+      const boomSq = D.mtow <= 2.6 ? 12.15 : 15.15;
+      const shaftD = D.mtow > 3.0 ? 8.05 : 6.05;
+      const brgOd = D.mtow > 3.0 ? 16.05 : 13.05; // 688ZZ vs 686ZZ press-fit
+      const sparBore = (D.sparOdMm + 0.15).toFixed(2);
+      const scad = [
+        `// Parametric 3D-Printable VTOL Hardware Suite (${D.arch.toUpperCase()})`,
+        `// Open in free OpenSCAD -> Press F6 (Render) -> File -> Export as STL`,
+        `// Recommended Print Material: PETG-CF or ASA (4 perimeters, 45% gyroid infill)`,
+        `$fn = 72;`,
+        `boom_sq = ${boomSq};       // Square carbon nacelle boom pocket (mm)`,
+        `spar_od = ${sparBore};     // Main roll-wrapped carbon wing spar bore (mm)`,
+        `shaft_d = ${shaftD};       // Pivot shaft diameter (mm)`,
+        `brg_od  = ${brgOd};        // Flanged ball bearing OD (${D.mtow > 3 ? '688ZZ' : '686ZZ'}, mm)`,
+        `brg_w   = 5.0;             // Bearing width (mm)`,
+        ``,
+        `// PART 1: Stationary Boom Dual-Bearing Tilt Saddle`,
+        `module boom_bearing_saddle() {`,
+        `  difference() {`,
+        `    union() {`,
+        `      // Square boom clamp body`,
+        `      translate([-18, -12, 0]) cube([36, 40, boom_sq + 8]);`,
+        `      // Coaxial dual-bearing boss`,
+        `      translate([0, -8, (boom_sq + 8)/2]) rotate([0, 90, 0]) cylinder(d = brg_od + 7, h = 26, center = true);`,
+        `    }`,
+        `    // Square CF boom socket + 1.2mm compression slit`,
+        `    translate([-boom_sq/2, -2, 4]) cube([boom_sq, 35, boom_sq]);`,
+        `    translate([-0.6, -2, -1]) cube([1.2, 35, boom_sq + 6]);`,
+        `    // 2x M3 clamp bolt holes`,
+        `    for (y = [8, 22]) translate([-20, y, 2]) rotate([0, 90, 0]) cylinder(d = 3.2, h = 40);`,
+        `    // Shaft through-bore + Left/Right bearing counterbores`,
+        `    translate([0, -8, (boom_sq + 8)/2]) rotate([0, 90, 0]) cylinder(d = shaft_d + 0.6, h = 30, center = true);`,
+        `    for (s = [-1, 1]) translate([s * (13 - brg_w/2 + 0.1), -8, (boom_sq + 8)/2]) rotate([0, 90, 0]) cylinder(d = brg_od, h = brg_w + 0.2, center = true);`,
+        `  }`,
+        `}`,
+        ``,
+        `// PART 2: Rotating Motor Clevis + 20mm Over-Center Bellcrank Arm`,
+        `module motor_tilt_clevis() {`,
+        `  difference() {`,
+        `    union() {`,
+        `      // Left & right fork cheeks + 20mm bellcrank arm`,
+        `      for (x = [-16.5, 13.5]) {`,
+        `        hull() {`,
+        `          translate([x, 0, 0]) rotate([0, 90, 0]) cylinder(d = 15, h = 3);`,
+        `          translate([x, 22, 14]) cube([3, 8, 4]);`,
+        `        }`,
+        `      }`,
+        `      hull() {`,
+        `        translate([13.5, 0, 0]) rotate([0, 90, 0]) cylinder(d = 14, h = 3.5);`,
+        `        translate([13.5, 0, -20]) rotate([0, 90, 0]) cylinder(d = 8, h = 3.5);`,
+        `      }`,
+        `      // Top 2814 motor mounting deck (16x19mm M3 slots)`,
+        `      translate([-16.5, 10, 15]) cube([33, 30, 4.5]);`,
+        `    }`,
+        `    // Ã˜6mm/8mm pivot shaft bore + M3 ball-link hole at R=20mm`,
+        `    rotate([0, 90, 0]) cylinder(d = shaft_d, h = 42, center = true);`,
+        `    translate([12, 0, -20]) rotate([0, 90, 0]) cylinder(d = 3.0, h = 10);`,
+        `    // Motor shaft clearance + 16x19mm M3 mounting pattern`,
+        `    translate([0, 25, 13]) cylinder(d = 9.5, h = 10);`,
+        `    for (a = [0, 180]) translate([0, 25, 13]) rotate([0, 0, a]) translate([8, 0, 0]) cylinder(d = 3.2, h = 10);`,
+        `    for (a = [90, 270]) translate([0, 25, 13]) rotate([0, 0, a]) translate([9.5, 0, 0]) cylinder(d = 3.2, h = 10);`,
+        `  }`,
+        `}`,
+        ``,
+        `// PART 3: Orthogonal Main Wing Spar (Ã˜${D.sparOdMm}mm) to Square Nacelle Boom Clamp`,
+        `module spar_boom_clamp() {`,
+        `  difference() {`,
+        `    cube([34, 34, boom_sq + spar_od + 10], center = true);`,
+        `    translate([0, 0, -(boom_sq + 2)/2]) rotate([0, 90, 0]) cylinder(d = spar_od, h = 40, center = true);`,
+        `    translate([-boom_sq/2, -20, 2]) cube([boom_sq, 40, boom_sq]);`,
+        `    for (dx = [-12, 12], dy = [-12, 12]) translate([dx, dy, -25]) cylinder(d = 3.2, h = 50);`,
+        `  }`,
+        `}`,
+        ``,
+        `boom_bearing_saddle();`,
+        `translate([55, 0, 10]) motor_tilt_clevis();`,
+        `translate([115, 12, 14]) spar_boom_clamp();`
+      ];
+      dl(`VTOL_${D.arch}_TiltPod_Spar${D.sparOdMm}mm.scad`, scad.join('\n'));
+    }
+
+    function downloadThrustRigIno() {
+      const ino = [
+        `// Automated VTOL Tilt-Pod Lab Thrust, Current & Transition Rig Logger (Arduino / ESP32)`,
+        `// Hardware: HX711 5kg Load Cell (Pins 4,5) + Tilt Servo (Pin 9) + ESC PWM (Pin 10) + ACS758/INA226 Current`,
+        `#include <Servo.h>`,
+        `#include "HX711.h"`,
+        ``,
+        `HX711 scale;`,
+        `Servo tiltServo, motorEsc;`,
+        `const float CALIBRATION_FACTOR = 420.0; // Calibrate with known 500g mass`,
+        `const int HOVER_US = 1480;              // Test throttle PWM (us)`,
+        ``,
+        `void setup() {`,
+        `  Serial.begin(115200);`,
+        `  scale.begin(4, 5);`,
+        `  scale.set_scale(CALIBRATION_FACTOR);`,
+        `  scale.tare();`,
+        `  tiltServo.attach(9);`,
+        `  motorEsc.attach(10);`,
+        `  motorEsc.writeMicroseconds(1000);`,
+        `  tiltServo.write(0);`,
+        `  delay(4000);`,
+        `  Serial.println("Tilt_deg,Throttle_us,Axial_Thrust_g,Current_A,Voltage_V,Power_W,Eff_g_per_W");`,
+        `}`,
+        ``,
+        `void loop() {`,
+        `  // Sweep tilt pod from 0 deg (Hover) to 90 deg (Cruise) in 10-deg increments`,
+        `  motorEsc.writeMicroseconds(HOVER_US);`,
+        `  delay(1500);`,
+        `  for (int deg = 0; deg <= 90; deg += 10) {`,
+        `    tiltServo.write(deg);`,
+        `    delay(1200);`,
+        `    float thrustG = scale.get_units(10);`,
+        `    float volts   = analogRead(A0) * (5.0 / 1023.0) * 5.7;`,
+        `    float amps    = (analogRead(A1) * (5.0 / 1023.0) - 2.5) / 0.040;`,
+        `    float watts   = max(1.0, volts * amps);`,
+        `    Serial.print(deg); Serial.print(","); Serial.print(HOVER_US); Serial.print(",");`,
+        `    Serial.print(thrustG, 1); Serial.print(","); Serial.print(amps, 2); Serial.print(",");`,
+        `    Serial.print(volts, 2); Serial.print(","); Serial.print(watts, 1); Serial.print(",");`,
+        `    Serial.println(thrustG / watts, 2);`,
+        `  }`,
+        `  motorEsc.writeMicroseconds(1000);`,
+        `  while (true) { delay(1000); } // Stop after 1 clean CSV sweep`,
+        `}`
+      ];
+      dl(`VTOL_TiltPod_ThrustRig_Logger.ino`, ino.join('\n'));
+    }
+
+    function downloadWingSegmentScad() {
+      const { upper, lower } = airfoilCoords(D.af, 45);
+      const pts = [...upper.slice().reverse(), ...lower.slice(1)];
+      const rootMm = (D.rootChord * 1000).toFixed(2);
+      const segHeight = 185; // Fits standard 220x220x250mm 3D printer Z-axis!
+      const segScale = (1 - (1 - D.taper) * (segHeight / (D.spanMm / 2 - 50))).toFixed(4);
+      const polyStr = pts.map(([x, y]) => `[${x.toFixed(5)}, ${y.toFixed(5)}]`).join(', ');
+      const scad = [
+        `// 3D-Printable LW-PLA / LW-ASA Tapered Wing Root Segment (${D.af.name})`,
+        `// Slicer Settings: Active Foaming LW-PLA (240Â°C, 0.50 flow), 1 Perimeter (0.48mm), 3% Gyroid Infill`,
+        `$fn = 64;`,
+        `root_c  = ${rootMm};`,
+        `seg_h   = ${segHeight};`,
+        `taper_k = ${segScale};`,
+        `spar_d  = ${(D.sparOdMm + 0.35).toFixed(2)}; // Direct slip-fit tunnel for Ã˜${D.sparOdMm}mm Roll-Wrapped CF Spar`,
+        `pin_d   = 6.30;                              // Rear Ã˜6mm CF anti-rotation pin tunnel`,
+        `af_pts  = [${polyStr}];`,
+        ``,
+        `module airfoil_2d(c) { scale([c, c]) polygon(points = af_pts); }`,
+        ``,
+        `difference() {`,
+        `  // Outer tapered aerodynamic wing skin`,
+        `  linear_extrude(height = seg_h, scale = taper_k) airfoil_2d(root_c);`,
+        ``,
+        `  // Hollow interior (0.9mm shell wall) leaving 3 internal diagonal shear webs + spar bosses`,
+        `  difference() {`,
+        `    translate([0, 0, -0.1]) linear_extrude(height = seg_h + 0.2, scale = taper_k)`,
+        `      offset(r = -0.9) airfoil_2d(root_c);`,
+        `    // Solid spar & anti-rotation tube sleeves + diagonal ribs`,
+        `    linear_extrude(height = seg_h + 0.2, scale = taper_k) {`,
+        `      translate([0.27 * root_c, ${(D.af.m * 0.85).toFixed(4)} * root_c]) circle(d = spar_d + 2.4);`,
+        `      translate([0.70 * root_c, ${(D.af.m * 0.45).toFixed(4)} * root_c]) circle(d = pin_d + 2.2);`,
+        `      for (rx = [0.16, 0.42, 0.56, 0.82]) translate([rx * root_c, -40]) square([1.0, 80]);`,
+        `    }`,
+        `  }`,
+        ``,
+        `  // Precision through-bores for Ã˜${D.sparOdMm}mm Carbon Main Spar & Ã˜6mm Anti-Rotation Rod`,
+        `  translate([0.27 * root_c, ${(D.af.m * 0.85).toFixed(4)} * root_c, -1]) cylinder(d = spar_d, h = seg_h + 2);`,
+        `  translate([0.70 * root_c, ${(D.af.m * 0.45).toFixed(4)} * root_c, -1]) cylinder(d = pin_d, h = seg_h + 2);`,
+        `}`
+      ];
+      dl(`LWPLA_WingSegment_${D.afKey}_185mm.scad`, scad.join('\n'));
+    }
+
+    function downloadGazeboXml() {
+      const area = (D.span * D.span) / D.ar;
+      const xml = [
+        `<!-- Gazebo Harmonic SDF Inertial, Rotor Pose & LiftDrag (${D.arch.toUpperCase()}) -->`,
+        `<inertial>`,
+        `  <mass>${D.actualMassKg.toFixed(4)}</mass>`,
+        `  <inertia><ixx>${D.ixx.toFixed(5)}</ixx><ixy>0</ixy><ixz>0</ixz><iyy>${D.iyy.toFixed(5)}</iyy><iyz>0</iyz><izz>${D.izz.toFixed(5)}</izz></inertia>`,
+        `</inertial>`,
+        `<!-- Rotor Coordinates wrt CG (m, FLU frame: +X fwd, +Y left, +Z up) -->`,
+        `<!-- Front Left:  ${(D.dFrontFromCgMm/1000).toFixed(4)}  ${(D.yRotorMm/1000).toFixed(4)} 0.02 -->`,
+        `<!-- Front Right: ${(D.dFrontFromCgMm/1000).toFixed(4)} -${(D.yRotorMm/1000).toFixed(4)} 0.02 -->`,
+        `<!-- Rear Center: -${(D.dRearFromCgMm/1000).toFixed(4)} 0.0000 0.02 -->`,
+        `<plugin filename="gz-sim-lift-drag-system" name="gz::sim::systems::LiftDrag">`,
+        `  <a0>${(D.af.cl0 / D.clAlpha3D).toFixed(4)}</a0><cla>${D.clAlpha3D.toFixed(4)}</cla><cda>${(D.cd0 * 2.5).toFixed(4)}</cda>`,
+        `  <alpha_stall>${(D.clMax3D / D.clAlpha3D).toFixed(3)}</alpha_stall><cla_stall>-3.2</cla_stall>`,
+        `  <area>${area.toFixed(4)}</area><air_density>${D.rho.toFixed(4)}</air_density>`,
+        `  <forward>1 0 0</forward><upward>0 0 1</upward><cp>${((D.xActualCgMm - D.xNpMm)/1000).toFixed(4)} 0 0</cp>`,
+        `</plugin>`
+      ];
+      dl(`gazebo_${D.arch}_digital_twin.sdf.xml`, xml.join('\n'));
+    }
+
+    function downloadMarkdownReport() {
+      const md = [
+        `# Complete VTOL UAV Engineering Thesis Dossier (${D.arch.toUpperCase()})`,
+        `- **Built / Design Mass:** ${D.actualMassKg.toFixed(3)} / ${D.mtow.toFixed(2)} kg | **Span:** ${D.spanMm} mm (Root ${(D.rootChord*1000).toFixed(0)}mm, Tip ${(D.tipChord*1000).toFixed(0)}mm, MAC ${(D.mac*1000).toFixed(1)}mm)`,
+        `- **Stability:** Actual CG = ${D.xActualCgMm.toFixed(1)} mm | NP = ${D.xNpMm.toFixed(1)} mm | SM = ${D.actualSmPct.toFixed(1)}% | C_mÎ± = ${D.cmAlpha.toFixed(3)} /rad | Short-Period = ${(D.omegaSpRad/(2*Math.PI)).toFixed(2)} Hz`,
+        `- **Inertia Tensor:** Ixx = ${D.ixx.toFixed(5)}, Iyy = ${D.iyy.toFixed(5)}, Izz = ${D.izz.toFixed(5)} kgÂ·mÂ²`,
+        `- **Speeds & ODE Transition:** Stall ${D.vStall.toFixed(1)} m/s | Trans ${D.vTrans.toFixed(1)} m/s (${D.transSim.tComplete.toFixed(1)}s handoff, ${D.transSim.minZ.toFixed(2)}m alt dip) | Cruise ${D.vCruise.toFixed(1)} m/s (L/D ${D.ldCruise.toFixed(2)})`,
+        `- **Structural FEA (${D.nUlt.toFixed(1)}G Ult):** Root Shear ${D.shearN[0].toFixed(1)} N | Root Moment ${D.mRootNm.toFixed(2)} NÂ·m | CF Stress ${D.sigmaSparMpa.toFixed(1)} MPa (FoS ${D.sparFos.toFixed(2)}) | Tip Defl ${D.deflMm[D.deflMm.length-1].toFixed(1)} mm`,
+        `- **Propulsion, Thermal & Endurance:** ~${D.idealKv} KV on ${D.cells}S ${D.mah}mAh | Hover ${D.pHoverElec.toFixed(0)}W (${D.motorTempHoverC.toFixed(0)}Â°C winding) | Cruise ${D.pCruiseElec.toFixed(0)}W | Net Range ${D.netRangeKm.toFixed(2)} km (${D.tCruiseMin.toFixed(1)} min)`
+      ];
+      dl(`VTOL_Master_Report_${D.arch}.md`, md.join('\n'));
+    }
+
+    function saveJsonState() {
+      const ids = ['arch','propulsor','ySplit','airfoil','tailMat','mtow_num','span_num','ar_num','taper_num','sweep_num','dihed_num','alt_num','temp_num','wind_num','tw_num','propD_num','propP_num','vc_num','cells','chem','ir_num','awg','mah_num','sparOd_num','sparWall_num','nLim_num','gearH_num','transAlt_num','tiltRate_num','deckPitch_num','winglet','chute','sink_num','dropMode','dropX_num'];
+      const st = { inputs: {}, cgOverrides };
+      ids.forEach(id => st.inputs[id] = document.getElementById(id).value);
+      dl(`vtol_project_${D.arch}.json`, JSON.stringify(st, null, 2));
+    }
+
+    function loadJsonState(ev) {
+      const f = ev.target.files?.[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const st = JSON.parse(r.result);
+          Object.entries(st.inputs || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+          ['mtow','span','vc','mah'].forEach(s => document.getElementById(s).value = document.getElementById(`${s}_num`).value);
+          cgOverrides = st.cgOverrides || null;
+          calculate();
+        } catch (e) {}
+      };
+      r.readAsText(f);
+    }
+
+    window.addEventListener('themechange', drawActiveCanvases);
+    window.addEventListener('resize', drawActiveCanvases);
+    setOrtho('top');
+    setMode('hover');
+    switchTab('cad');
+    applyPreset('y3_pro');
+  </script>
+</body>
+</html>
+
