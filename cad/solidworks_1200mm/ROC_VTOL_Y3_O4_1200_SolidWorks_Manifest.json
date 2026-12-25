@@ -1,0 +1,198 @@
+{
+  "suite": "ROC VTOL Y3 RTF O4 (1200x917x198 mm) SOLIDWORKS B-Rep STEP & Native Kit (Excluding DJI N3 Goggles & DJI O4 Air Unit)",
+  "airframe_wingspan_mm": 1200.0,
+  "airframe_length_mm": 917.0,
+  "airframe_height_mm": 198.12,
+  "named_assembly_components": 44,
+  "assemblies": [
+    "cad/solidworks_1200mm/assemblies_step/ROC_VTOL_Y3_O4_1200_Complete_Assembly_Hover.step",
+    "cad/solidworks_1200mm/assemblies_step/ROC_VTOL_Y3_O4_1200_Complete_Assembly_Cruise.step"
+  ],
+  "solidworks_kit_files": [
+    "cad/solidworks_1200mm/solidworks_native_kit/ROC_VTOL_Y3_O4_1200_SolidWorks_Equations.txt",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_Root_Y0_220mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_W1_Root_Y48_212mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_Nacelle_Y205_188mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_PanelTip_Y535_136mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/VTail_Root_112mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/VTail_Tip_78mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/Batch_Convert_STEP_to_Native_SLDPRT_and_SLDASM.swb",
+    "cad/solidworks_1200mm/solidworks_native_kit/Build_Native_FeatureTree_Wing_and_TiltPod.swb"
+  ],
+  "parts": [
+    {
+      "name": "01a_Front_Tilt_Servo_Hinge_Mount_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/01a_Front_Tilt_Servo_Hinge_Mount_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "01b_Front_Tilt_Servo_Hinge_Mount_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/01b_Front_Tilt_Servo_Hinge_Mount_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "02_Front_Motor_Direct_Hinge_Cradle_x2",
+      "step_file": "cad/solidworks_1200mm/parts_step/02_Front_Motor_Direct_Hinge_Cradle_x2.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "03_Nacelle_Spar_Boom_Skid_Clamp_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/03_Nacelle_Spar_Boom_Skid_Clamp_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "04_Nacelle_Spar_Boom_Skid_Clamp_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/04_Nacelle_Spar_Boom_Skid_Clamp_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "05_Rear_Y3_Motor_Boom_Mount_x1",
+      "step_file": "cad/solidworks_1200mm/parts_step/05_Rear_Y3_Motor_Boom_Mount_x1.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "06_VTail_313mm_Boom_Hub_TailSkid_x1",
+      "step_file": "cad/solidworks_1200mm/parts_step/06_VTail_313mm_Boom_Hub_TailSkid_x1.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "07_Conformal_Landing_Skid_Foot_x2",
+      "step_file": "cad/solidworks_1200mm/parts_step/07_Conformal_Landing_Skid_Foot_x2.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "08a_DJI_O4_Panoramic_Nose_Hood",
+      "step_file": "cad/solidworks_1200mm/parts_step/08a_DJI_O4_Panoramic_Nose_Hood.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "08b_Fuselage_F1_Forward_6S_O4_Bay",
+      "step_file": "cad/solidworks_1200mm/parts_step/08b_Fuselage_F1_Forward_6S_O4_Bay.step",
+      "brep_valid": true,
+      "solids": 2
+    },
+    {
+      "name": "09_Fuselage_F2_Center_SweptWing_H7_Bay",
+      "step_file": "cad/solidworks_1200mm/parts_step/09_Fuselage_F2_Center_SweptWing_H7_Bay.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "10_Fuselage_F3_Aft_Tailcone_OptFlow",
+      "step_file": "cad/solidworks_1200mm/parts_step/10_Fuselage_F3_Aft_Tailcone_OptFlow.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "11_Fuselage_F4_Canopy_M10_GPS_Hatch",
+      "step_file": "cad/solidworks_1200mm/parts_step/11_Fuselage_F4_Canopy_M10_GPS_Hatch.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "12_Wing_W1_Inboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/12_Wing_W1_Inboard_L.step",
+      "brep_valid": true,
+      "solids": 7
+    },
+    {
+      "name": "13_Wing_W1_Inboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/13_Wing_W1_Inboard_R.step",
+      "brep_valid": true,
+      "solids": 7
+    },
+    {
+      "name": "14_Wing_W2_MidServo_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/14_Wing_W2_MidServo_L.step",
+      "brep_valid": true,
+      "solids": 7
+    },
+    {
+      "name": "15_Wing_W2_MidServo_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/15_Wing_W2_MidServo_R.step",
+      "brep_valid": true,
+      "solids": 7
+    },
+    {
+      "name": "16_Wing_W3_Outboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/16_Wing_W3_Outboard_L.step",
+      "brep_valid": true,
+      "solids": 5
+    },
+    {
+      "name": "17_Wing_W3_Outboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/17_Wing_W3_Outboard_R.step",
+      "brep_valid": true,
+      "solids": 5
+    },
+    {
+      "name": "18_Wing_W4_Blended_Winglet_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/18_Wing_W4_Blended_Winglet_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "19_Wing_W4_Blended_Winglet_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/19_Wing_W4_Blended_Winglet_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "20_Aileron_Inboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/20_Aileron_Inboard_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "21_Aileron_Outboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/21_Aileron_Outboard_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "22_Aileron_Inboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/22_Aileron_Inboard_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "23_Aileron_Outboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/23_Aileron_Outboard_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "24_VTail_313mm_Fin_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/24_VTail_313mm_Fin_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "25_VTail_313mm_Fin_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/25_VTail_313mm_Fin_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "26_VTail_Ruddervator_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/26_VTail_Ruddervator_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "27_VTail_Ruddervator_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/27_VTail_Ruddervator_R.step",
+      "brep_valid": true,
+      "solids": 1
+    }
+  ]
+}

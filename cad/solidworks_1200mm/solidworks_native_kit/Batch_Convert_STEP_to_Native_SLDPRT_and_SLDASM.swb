@@ -1,0 +1,52 @@
+' =========================================================================================
+' ROC VTOL Y3 RTF O4 (1200x917x198 mm) — SOLIDWORKS Native .SLDPRT & .SLDASM Batch Converter
+' Run in SOLIDWORKS: Tools -> Macro -> Run...
+' =========================================================================================
+Option Explicit
+
+Sub main()
+    Dim swApp As SldWorks.SldWorks
+    Dim swModel As SldWorks.ModelDoc2
+    Dim swImportData As SldWorks.ImportStepData
+    Dim errs As Long, warns As Long
+    Dim partsDir As String, assyDir As String, outDir As String
+    Dim fileName As String, stem As String
+
+    Set swApp = Application.SldWorks
+    swApp.SetUserPreferenceToggle swUserPreferenceToggle_e.swMultiCAD_Enable3DInterconnect, False
+
+    partsDir = "C:\Users\yehte\OneDrive\Desktop\AntiGravity\Driver\aero-tri-vtol\cad\solidworks_1200mm\parts_step\"
+    assyDir = "C:\Users\yehte\OneDrive\Desktop\AntiGravity\Driver\aero-tri-vtol\cad\solidworks_1200mm\assemblies_step\"
+    outDir = "C:\Users\yehte\OneDrive\Desktop\AntiGravity\Driver\aero-tri-vtol\cad\solidworks_1200mm\native_sldprt_sldasm\"
+
+    If Dir(outDir, vbDirectory) = "" Then MkDir outDir
+    If Dir(outDir & "parts_sldprt\", vbDirectory) = "" Then MkDir outDir & "parts_sldprt\"
+
+    fileName = Dir(partsDir & "*.step")
+    Do While fileName <> ""
+        stem = Left(fileName, Len(fileName) - 5)
+        Set swImportData = swApp.GetImportFileData(partsDir & fileName)
+        Set swModel = swApp.LoadFile4(partsDir & fileName, "r", swImportData, errs)
+        If Not swModel Is Nothing Then
+            swModel.ViewZoomtofit2
+            swModel.Extension.SaveAs3 outDir & "parts_sldprt\" & stem & ".SLDPRT", 0, 1, Nothing, Nothing, errs, warns
+            swApp.CloseDoc swModel.GetTitle
+        End If
+        fileName = Dir()
+    Loop
+
+    fileName = Dir(assyDir & "*.step")
+    Do While fileName <> ""
+        stem = Left(fileName, Len(fileName) - 5)
+        Set swImportData = swApp.GetImportFileData(assyDir & fileName)
+        Set swModel = swApp.LoadFile4(assyDir & fileName, "r", swImportData, errs)
+        If Not swModel Is Nothing Then
+            swModel.ShowNamedView2 "*Isometric", 7
+            swModel.ViewZoomtofit2
+            swModel.Extension.SaveAs3 outDir & stem & ".SLDASM", 0, 1, Nothing, Nothing, errs, warns
+        End If
+        fileName = Dir()
+    Loop
+
+    MsgBox "ROC VTOL Y3 O4 native .SLDPRT & .SLDASM conversion complete! Saved in: " & outDir, vbInformation, "ROC VTOL Y3 O4"
+End Sub

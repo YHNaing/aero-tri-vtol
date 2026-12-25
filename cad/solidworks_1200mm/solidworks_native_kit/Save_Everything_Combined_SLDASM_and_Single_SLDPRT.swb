@@ -1,0 +1,48 @@
+' =========================================================================================
+' ROC VTOL Y3 RTF O4 (1200x917x198 mm) — 1-Click "EVERYTHING COMBINED" .SLDASM & Single .SLDPRT Saver
+' (Excluding DJI N3 Goggles & DJI O4 Air Unit — Empty Ready-to-Mount DJI O4 Nose Bay)
+' Run in SOLIDWORKS via: Tools -> Macro -> Run...
+'   - Opens `ROC_VTOL_Y3_O4_1200_EVERYTHING_Master_Assembly_Hover.step` (and Cruise)
+'   - Saves the full 9-SubAssembly native `ROC_VTOL_Y3_O4_1200_EVERYTHING_Master_Hover.SLDASM`
+'   - ALSO saves ONE single standalone `ROC_VTOL_Y3_O4_1200_EVERYTHING_AllInOne_Hover.SLDPRT`!
+' =========================================================================================
+Option Explicit
+
+Sub main()
+    Dim swApp As SldWorks.SldWorks
+    Dim swModel As SldWorks.ModelDoc2
+    Dim swImportData As SldWorks.ImportStepData
+    Dim errs As Long, warns As Long
+    Dim swRoot As String, outDir As String
+    Dim modes(1) As String
+    Dim i As Integer, stepPath As String
+
+    Set swApp = Application.SldWorks
+    swApp.SetUserPreferenceToggle swUserPreferenceToggle_e.swMultiCAD_Enable3DInterconnect, False
+    swApp.SetUserPreferenceIntegerValue swUserPreferenceIntegerValue_e.swSaveAssemblyAsPartOptions, _
+        swSaveAsmAsPartOptions_e.swSaveAsmAsPart_AllComponents
+
+    swRoot = "C:\Users\yehte\OneDrive\Desktop\AntiGravity\Driver\aero-tri-vtol\cad\solidworks_1200mm\"
+    outDir = "C:\Users\yehte\OneDrive\Desktop\AntiGravity\Driver\aero-tri-vtol\cad\solidworks_1200mm\native_sldprt_sldasm\"
+    If Dir(outDir, vbDirectory) = "" Then MkDir outDir
+
+    modes(0) = "Hover"
+    modes(1) = "Cruise"
+
+    For i = 0 To 1
+        stepPath = swRoot & "ROC_VTOL_Y3_O4_1200_EVERYTHING_Master_Assembly_" & modes(i) & ".step"
+        Set swImportData = swApp.GetImportFileData(stepPath)
+        Set swModel = swApp.LoadFile4(stepPath, "r", swImportData, errs)
+        If Not swModel Is Nothing Then
+            swModel.ShowNamedView2 "*Isometric", 7
+            swModel.ViewZoomtofit2
+            swModel.Extension.SaveAs3 outDir & "ROC_VTOL_Y3_O4_1200_EVERYTHING_Master_" & modes(i) & ".SLDASM", _
+                0, 1, Nothing, Nothing, errs, warns
+            swModel.Extension.SaveAs3 outDir & "ROC_VTOL_Y3_O4_1200_EVERYTHING_AllInOne_" & modes(i) & ".SLDPRT", _
+                0, 1, Nothing, Nothing, errs, warns
+        End If
+    Next i
+
+    MsgBox "Saved BOTH native .SLDASM Assemblies AND Single-File All-In-One .SLDPRT files in: " & outDir, _
+        vbInformation, "ROC VTOL Y3 O4 Everything Combined"
+End Sub

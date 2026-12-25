@@ -1,0 +1,462 @@
+{
+  "drone_model": "Aero-Tri 1200 (100% Regular PETG Single-Wall + Carbon-Fibre Skeleton Y3 VTOL)",
+  "airframe_wingspan_mm": 1201.08,
+  "max_part_print_height_mm": 180.0,
+  "all_parts_watertight": true,
+  "total_structural_petg_mass_g": 238.1,
+  "total_singlewall_petg_mass_g": 523.0,
+  "renders": [
+    "c:\\Users\\yehte\\OneDrive\\Desktop\\AntiGravity\\Driver\\aero-tri-vtol\\cad\\stl_1200mm\\renders\\AeroTri_1200_Assembled_4View.png",
+    "c:\\Users\\yehte\\OneDrive\\Desktop\\AntiGravity\\Driver\\aero-tri-vtol\\cad\\stl_1200mm\\renders\\AeroTri_1200_Internal_Cutaway_and_TiltPod.png"
+  ],
+  "parts": [
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/01a_Front_Tilt_Servo_Hinge_Mount_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        86.7,
+        35.08,
+        33.8
+      ],
+      "print_height_z_mm": 33.8,
+      "watertight": true,
+      "est_unit_mass_g": 27.1,
+      "est_total_mass_g": 27.1,
+      "slicer_settings": "4-5 walls, 45-50% gyroid PETG (servo pocket facing up)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/01b_Front_Tilt_Servo_Hinge_Mount_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        86.7,
+        35.08,
+        33.8
+      ],
+      "print_height_z_mm": 33.8,
+      "watertight": true,
+      "est_unit_mass_g": 27.1,
+      "est_total_mass_g": 27.1,
+      "slicer_settings": "4-5 walls, 45-50% gyroid PETG (servo pocket facing up)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/02_Front_Motor_Direct_Hinge_Cradle_x2.stl",
+      "qty_to_print": 2,
+      "bbox_mm": [
+        36.0,
+        53.2,
+        41.0
+      ],
+      "print_height_z_mm": 41.0,
+      "watertight": true,
+      "est_unit_mass_g": 11.6,
+      "est_total_mass_g": 23.2,
+      "slicer_settings": "4-5 walls, 50% gyroid PETG (flat on top motor deck)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/03_Nacelle_Spar_Boom_Gear_Clamp_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        169.75,
+        55.14,
+        32.0
+      ],
+      "print_height_z_mm": 32.0,
+      "watertight": true,
+      "est_unit_mass_g": 52.4,
+      "est_total_mass_g": 52.4,
+      "slicer_settings": "4-5 walls, 45% gyroid PETG (spar axis vertical)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/04_Nacelle_Spar_Boom_Gear_Clamp_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        169.75,
+        55.14,
+        32.0
+      ],
+      "print_height_z_mm": 32.0,
+      "watertight": true,
+      "est_unit_mass_g": 53.2,
+      "est_total_mass_g": 53.2,
+      "slicer_settings": "4-5 walls, 45% gyroid PETG (spar axis vertical)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/05_Rear_Motor_Boom_Mount_x1.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        28.59,
+        37.0,
+        38.0
+      ],
+      "print_height_z_mm": 38.0,
+      "watertight": true,
+      "est_unit_mass_g": 13.5,
+      "est_total_mass_g": 13.5,
+      "slicer_settings": "4-5 walls, 45% gyroid PETG (boom axis vertical)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/06_VTail_110deg_Boom_Hub_x1.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        57.82,
+        54.76,
+        76.0
+      ],
+      "print_height_z_mm": 76.0,
+      "watertight": true,
+      "est_unit_mass_g": 31.0,
+      "est_total_mass_g": 31.0,
+      "slicer_settings": "4 walls, 40% gyroid PETG (front face on bed)"
+    },
+    {
+      "category": "structural_petg",
+      "file": "cad/stl_1200mm/structural_petg/07_Landing_Gear_Foot_x2.stl",
+      "qty_to_print": 2,
+      "bbox_mm": [
+        34.0,
+        16.0,
+        29.0
+      ],
+      "print_height_z_mm": 29.0,
+      "watertight": true,
+      "est_unit_mass_g": 5.3,
+      "est_total_mass_g": 10.6,
+      "slicer_settings": "3-4 walls, 30% gyroid PETG or 95A TPU"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/08_Fuselage_F1_FixedCam_NoseDome.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        66.0,
+        88.0,
+        104.74
+      ],
+      "print_height_z_mm": 104.74,
+      "watertight": true,
+      "est_unit_mass_g": 19.2,
+      "est_total_mass_g": 19.2,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/09_Fuselage_F2_Center_WingSpar_Bay.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        66.0,
+        90.0,
+        148.0
+      ],
+      "print_height_z_mm": 148.0,
+      "watertight": true,
+      "est_unit_mass_g": 99.8,
+      "est_total_mass_g": 99.8,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/10_Fuselage_F3_Aft_Tailcone.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        62.15,
+        90.0,
+        97.0
+      ],
+      "print_height_z_mm": 97.0,
+      "watertight": true,
+      "est_unit_mass_g": 41.8,
+      "est_total_mass_g": 41.8,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/11_Fuselage_F4_Canopy_GPS_Hatch.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        5.5,
+        45.4,
+        61.2
+      ],
+      "print_height_z_mm": 61.2,
+      "watertight": true,
+      "est_unit_mass_g": 4.4,
+      "est_total_mass_g": 4.4,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/12_Wing_W1_Inboard_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        184.5,
+        23.52,
+        134.0
+      ],
+      "print_height_z_mm": 134.0,
+      "watertight": true,
+      "est_unit_mass_g": 47.1,
+      "est_total_mass_g": 47.1,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/13_Wing_W1_Inboard_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        184.5,
+        23.52,
+        134.0
+      ],
+      "print_height_z_mm": 134.0,
+      "watertight": true,
+      "est_unit_mass_g": 47.1,
+      "est_total_mass_g": 47.1,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/14_Wing_W2_MidServo_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        165.77,
+        21.16,
+        180.0
+      ],
+      "print_height_z_mm": 180.0,
+      "watertight": true,
+      "est_unit_mass_g": 49.6,
+      "est_total_mass_g": 49.6,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/15_Wing_W2_MidServo_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        165.77,
+        21.16,
+        180.0
+      ],
+      "print_height_z_mm": 180.0,
+      "watertight": true,
+      "est_unit_mass_g": 49.6,
+      "est_total_mass_g": 49.6,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/16_Wing_W3_Outboard_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        134.16,
+        18.6,
+        139.0
+      ],
+      "print_height_z_mm": 139.0,
+      "watertight": true,
+      "est_unit_mass_g": 27.0,
+      "est_total_mass_g": 27.0,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/17_Wing_W3_Outboard_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        134.16,
+        18.6,
+        139.0
+      ],
+      "print_height_z_mm": 139.0,
+      "watertight": true,
+      "est_unit_mass_g": 27.0,
+      "est_total_mass_g": 27.0,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/18_Wing_W4_Blended_Winglet_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        129.85,
+        65.66,
+        70.54
+      ],
+      "print_height_z_mm": 70.54,
+      "watertight": true,
+      "est_unit_mass_g": 14.7,
+      "est_total_mass_g": 14.7,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/19_Wing_W4_Blended_Winglet_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        129.85,
+        65.66,
+        70.54
+      ],
+      "print_height_z_mm": 70.54,
+      "watertight": true,
+      "est_unit_mass_g": 14.7,
+      "est_total_mass_g": 14.7,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/20_Aileron_Inboard_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        50.0,
+        11.25,
+        125.0
+      ],
+      "print_height_z_mm": 125.0,
+      "watertight": true,
+      "est_unit_mass_g": 8.7,
+      "est_total_mass_g": 8.7,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/21_Aileron_Outboard_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        46.36,
+        10.36,
+        125.0
+      ],
+      "print_height_z_mm": 125.0,
+      "watertight": true,
+      "est_unit_mass_g": 7.5,
+      "est_total_mass_g": 7.5,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/22_Aileron_Inboard_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        50.0,
+        11.25,
+        125.0
+      ],
+      "print_height_z_mm": 125.0,
+      "watertight": true,
+      "est_unit_mass_g": 8.7,
+      "est_total_mass_g": 8.7,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/23_Aileron_Outboard_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        46.36,
+        10.36,
+        125.0
+      ],
+      "print_height_z_mm": 125.0,
+      "watertight": true,
+      "est_unit_mass_g": 7.5,
+      "est_total_mass_g": 7.5,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/24_VTail_Fin_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        99.89,
+        10.8,
+        180.0
+      ],
+      "print_height_z_mm": 180.0,
+      "watertight": true,
+      "est_unit_mass_g": 17.8,
+      "est_total_mass_g": 17.8,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/25_VTail_Fin_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        99.89,
+        10.8,
+        180.0
+      ],
+      "print_height_z_mm": 180.0,
+      "watertight": true,
+      "est_unit_mass_g": 17.8,
+      "est_total_mass_g": 17.8,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/26_VTail_Ruddervator_L.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        32.39,
+        7.06,
+        152.0
+      ],
+      "print_height_z_mm": 152.0,
+      "watertight": true,
+      "est_unit_mass_g": 6.5,
+      "est_total_mass_g": 6.5,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "singlewall_petg",
+      "file": "cad/stl_1200mm/singlewall_petg/27_VTail_Ruddervator_R.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        32.39,
+        7.06,
+        152.0
+      ],
+      "print_height_z_mm": 152.0,
+      "watertight": true,
+      "est_unit_mass_g": 6.5,
+      "est_total_mass_g": 6.5,
+      "slicer_settings": "Regular PETG: 1 perimeter (0.42 mm width), 0% infill, 0 top/bottom solid shells except first 4 bed layers, 242 C"
+    },
+    {
+      "category": "assembled_drone",
+      "file": "cad/stl_1200mm/assembled/AeroTri_1200_Complete_Drone_Hover.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        739.74,
+        1201.08,
+        262.96
+      ],
+      "airframe_wingspan_mm": 1201.08,
+      "watertight": true,
+      "faces": 162838,
+      "slicer_settings": "Full 1:1 digital twin (or scale to 15-20% in slicer for desktop display model)"
+    },
+    {
+      "category": "assembled_drone",
+      "file": "cad/stl_1200mm/assembled/AeroTri_1200_Complete_Drone_Cruise.stl",
+      "qty_to_print": 1,
+      "bbox_mm": [
+        775.0,
+        1201.08,
+        267.96
+      ],
+      "airframe_wingspan_mm": 1201.08,
+      "watertight": true,
+      "faces": 161026,
+      "slicer_settings": "Full 1:1 digital twin (or scale to 15-20% in slicer for desktop display model)"
+    }
+  ]
+}

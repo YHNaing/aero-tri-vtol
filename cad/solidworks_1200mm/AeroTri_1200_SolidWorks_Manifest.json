@@ -1,0 +1,190 @@
+{
+  "suite": "Aero-Tri 1200 SOLIDWORKS B-Rep STEP & Native Automation Kit",
+  "airframe_wingspan_mm": 1200.0,
+  "named_assembly_components": 43,
+  "assemblies": [
+    "cad/solidworks_1200mm/assemblies_step/AeroTri_1200_Complete_Assembly_Hover.step",
+    "cad/solidworks_1200mm/assemblies_step/AeroTri_1200_Complete_Assembly_Cruise.step"
+  ],
+  "solidworks_kit_files": [
+    "cad/solidworks_1200mm/solidworks_native_kit/AeroTri_1200_SolidWorks_Equations.txt",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_Root_Y0_190mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_W1_Root_Y45_185mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_Nacelle_Y195_168mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/Wing_PanelTip_Y530_130mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/VTail_Root_100mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/curves_sldcrv/VTail_Tip_72mm.sldcrv",
+    "cad/solidworks_1200mm/solidworks_native_kit/Batch_Convert_STEP_to_Native_SLDPRT_and_SLDASM.swb",
+    "cad/solidworks_1200mm/solidworks_native_kit/Build_Native_FeatureTree_Wing_and_TiltPod.swb"
+  ],
+  "parts": [
+    {
+      "name": "01a_Front_Tilt_Servo_Hinge_Mount_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/01a_Front_Tilt_Servo_Hinge_Mount_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "01b_Front_Tilt_Servo_Hinge_Mount_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/01b_Front_Tilt_Servo_Hinge_Mount_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "02_Front_Motor_Direct_Hinge_Cradle_x2",
+      "step_file": "cad/solidworks_1200mm/parts_step/02_Front_Motor_Direct_Hinge_Cradle_x2.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "03_Nacelle_Spar_Boom_Gear_Clamp_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/03_Nacelle_Spar_Boom_Gear_Clamp_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "04_Nacelle_Spar_Boom_Gear_Clamp_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/04_Nacelle_Spar_Boom_Gear_Clamp_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "05_Rear_Motor_Boom_Mount_x1",
+      "step_file": "cad/solidworks_1200mm/parts_step/05_Rear_Motor_Boom_Mount_x1.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "06_VTail_110deg_Boom_Hub_x1",
+      "step_file": "cad/solidworks_1200mm/parts_step/06_VTail_110deg_Boom_Hub_x1.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "07_Landing_Gear_Foot_x2",
+      "step_file": "cad/solidworks_1200mm/parts_step/07_Landing_Gear_Foot_x2.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "08_Fuselage_F1_FixedCam_NoseDome",
+      "step_file": "cad/solidworks_1200mm/parts_step/08_Fuselage_F1_FixedCam_NoseDome.step",
+      "brep_valid": true,
+      "solids": 2
+    },
+    {
+      "name": "09_Fuselage_F2_Center_WingSpar_Bay",
+      "step_file": "cad/solidworks_1200mm/parts_step/09_Fuselage_F2_Center_WingSpar_Bay.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "10_Fuselage_F3_Aft_Tailcone",
+      "step_file": "cad/solidworks_1200mm/parts_step/10_Fuselage_F3_Aft_Tailcone.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "11_Fuselage_F4_Canopy_GPS_Hatch",
+      "step_file": "cad/solidworks_1200mm/parts_step/11_Fuselage_F4_Canopy_GPS_Hatch.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "12_Wing_W1_Inboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/12_Wing_W1_Inboard_L.step",
+      "brep_valid": true,
+      "solids": 2
+    },
+    {
+      "name": "13_Wing_W1_Inboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/13_Wing_W1_Inboard_R.step",
+      "brep_valid": true,
+      "solids": 2
+    },
+    {
+      "name": "14_Wing_W2_MidServo_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/14_Wing_W2_MidServo_L.step",
+      "brep_valid": true,
+      "solids": 9
+    },
+    {
+      "name": "15_Wing_W2_MidServo_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/15_Wing_W2_MidServo_R.step",
+      "brep_valid": true,
+      "solids": 9
+    },
+    {
+      "name": "16_Wing_W3_Outboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/16_Wing_W3_Outboard_L.step",
+      "brep_valid": true,
+      "solids": 3
+    },
+    {
+      "name": "17_Wing_W3_Outboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/17_Wing_W3_Outboard_R.step",
+      "brep_valid": true,
+      "solids": 3
+    },
+    {
+      "name": "18_Wing_W4_Blended_Winglet_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/18_Wing_W4_Blended_Winglet_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "19_Wing_W4_Blended_Winglet_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/19_Wing_W4_Blended_Winglet_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "20_Aileron_Inboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/20_Aileron_Inboard_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "21_Aileron_Outboard_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/21_Aileron_Outboard_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "22_Aileron_Inboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/22_Aileron_Inboard_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "23_Aileron_Outboard_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/23_Aileron_Outboard_R.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "24_VTail_Fin_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/24_VTail_Fin_L.step",
+      "brep_valid": true,
+      "solids": 7
+    },
+    {
+      "name": "25_VTail_Fin_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/25_VTail_Fin_R.step",
+      "brep_valid": true,
+      "solids": 7
+    },
+    {
+      "name": "26_VTail_Ruddervator_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/26_VTail_Ruddervator_L.step",
+      "brep_valid": true,
+      "solids": 1
+    },
+    {
+      "name": "27_VTail_Ruddervator_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/27_VTail_Ruddervator_R.step",
+      "brep_valid": true,
+      "solids": 1
+    }
+  ]
+}
