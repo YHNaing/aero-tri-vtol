@@ -1,9 +1,9 @@
 {
   "suite": "ROC VTOL Y3 RTF O4 (1200x917x198 mm) SOLIDWORKS B-Rep STEP & Native Kit (Excluding DJI N3 Goggles & DJI O4 Air Unit)",
   "airframe_wingspan_mm": 1200.0,
-  "airframe_length_mm": 917.0,
+  "airframe_length_mm": 841.0,
   "airframe_height_mm": 198.12,
-  "named_assembly_components": 44,
+  "named_assembly_components": 42,
   "assemblies": [
     "cad/solidworks_1200mm/assemblies_step/ROC_VTOL_Y3_O4_1200_Complete_Assembly_Hover.step",
     "cad/solidworks_1200mm/assemblies_step/ROC_VTOL_Y3_O4_1200_Complete_Assembly_Cruise.step"
@@ -78,7 +78,7 @@
       "name": "08b_Fuselage_F1_Forward_6S_O4_Bay",
       "step_file": "cad/solidworks_1200mm/parts_step/08b_Fuselage_F1_Forward_6S_O4_Bay.step",
       "brep_valid": true,
-      "solids": 2
+      "solids": 1
     },
     {
       "name": "09_Fuselage_F2_Center_SweptWing_H7_Bay",
@@ -102,37 +102,37 @@
       "name": "12_Wing_W1_Inboard_L",
       "step_file": "cad/solidworks_1200mm/parts_step/12_Wing_W1_Inboard_L.step",
       "brep_valid": true,
-      "solids": 7
+      "solids": 1
     },
     {
       "name": "13_Wing_W1_Inboard_R",
       "step_file": "cad/solidworks_1200mm/parts_step/13_Wing_W1_Inboard_R.step",
       "brep_valid": true,
-      "solids": 7
+      "solids": 1
     },
     {
       "name": "14_Wing_W2_MidServo_L",
       "step_file": "cad/solidworks_1200mm/parts_step/14_Wing_W2_MidServo_L.step",
       "brep_valid": true,
-      "solids": 7
+      "solids": 1
     },
     {
       "name": "15_Wing_W2_MidServo_R",
       "step_file": "cad/solidworks_1200mm/parts_step/15_Wing_W2_MidServo_R.step",
       "brep_valid": true,
-      "solids": 7
+      "solids": 1
     },
     {
       "name": "16_Wing_W3_Outboard_L",
       "step_file": "cad/solidworks_1200mm/parts_step/16_Wing_W3_Outboard_L.step",
       "brep_valid": true,
-      "solids": 5
+      "solids": 1
     },
     {
       "name": "17_Wing_W3_Outboard_R",
       "step_file": "cad/solidworks_1200mm/parts_step/17_Wing_W3_Outboard_R.step",
       "brep_valid": true,
-      "solids": 5
+      "solids": 1
     },
     {
       "name": "18_Wing_W4_Blended_Winglet_L",
@@ -147,50 +147,38 @@
       "solids": 1
     },
     {
-      "name": "20_Aileron_Inboard_L",
-      "step_file": "cad/solidworks_1200mm/parts_step/20_Aileron_Inboard_L.step",
+      "name": "20_Aileron_SinglePiece_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/20_Aileron_SinglePiece_L.step",
       "brep_valid": true,
       "solids": 1
     },
     {
-      "name": "21_Aileron_Outboard_L",
-      "step_file": "cad/solidworks_1200mm/parts_step/21_Aileron_Outboard_L.step",
+      "name": "21_Aileron_SinglePiece_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/21_Aileron_SinglePiece_R.step",
       "brep_valid": true,
       "solids": 1
     },
     {
-      "name": "22_Aileron_Inboard_R",
-      "step_file": "cad/solidworks_1200mm/parts_step/22_Aileron_Inboard_R.step",
+      "name": "22_VTail_313mm_Fin_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/22_VTail_313mm_Fin_L.step",
       "brep_valid": true,
       "solids": 1
     },
     {
-      "name": "23_Aileron_Outboard_R",
-      "step_file": "cad/solidworks_1200mm/parts_step/23_Aileron_Outboard_R.step",
+      "name": "23_VTail_313mm_Fin_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/23_VTail_313mm_Fin_R.step",
       "brep_valid": true,
       "solids": 1
     },
     {
-      "name": "24_VTail_313mm_Fin_L",
-      "step_file": "cad/solidworks_1200mm/parts_step/24_VTail_313mm_Fin_L.step",
+      "name": "24_VTail_Ruddervator_L",
+      "step_file": "cad/solidworks_1200mm/parts_step/24_VTail_Ruddervator_L.step",
       "brep_valid": true,
       "solids": 1
     },
     {
-      "name": "25_VTail_313mm_Fin_R",
-      "step_file": "cad/solidworks_1200mm/parts_step/25_VTail_313mm_Fin_R.step",
-      "brep_valid": true,
-      "solids": 1
-    },
-    {
-      "name": "26_VTail_Ruddervator_L",
-      "step_file": "cad/solidworks_1200mm/parts_step/26_VTail_Ruddervator_L.step",
-      "brep_valid": true,
-      "solids": 1
-    },
-    {
-      "name": "27_VTail_Ruddervator_R",
-      "step_file": "cad/solidworks_1200mm/parts_step/27_VTail_Ruddervator_R.step",
+      "name": "25_VTail_Ruddervator_R",
+      "step_file": "cad/solidworks_1200mm/parts_step/25_VTail_Ruddervator_R.step",
       "brep_valid": true,
       "solids": 1
     }

@@ -1,7 +1,7 @@
 ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');
-FILE_NAME('27_VTail_Ruddervator_R','2026-12-25T16:10:13',('Author'),(
+FILE_NAME('25_VTail_Ruddervator_R','2026-12-26T01:22:32',('Author'),(
     'Open CASCADE'),'Open CASCADE STEP processor 7.9','build123d',
   'Unknown');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));
@@ -15,7 +15,7 @@ DATA;
 #4 = PRODUCT_DEFINITION_SHAPE('','',#5);
 #5 = PRODUCT_DEFINITION('design','',#6,#9);
 #6 = PRODUCT_DEFINITION_FORMATION('','',#7);
-#7 = PRODUCT('27_VTail_Ruddervator_R','27_VTail_Ruddervator_R','',(#8));
+#7 = PRODUCT('25_VTail_Ruddervator_R','25_VTail_Ruddervator_R','',(#8));
 #8 = PRODUCT_CONTEXT('',#2,'mechanical');
 #9 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');
 #10 = SHAPE_REPRESENTATION('',(#11,#15),#19);
@@ -41,7 +41,7 @@ GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#23)) GLOBAL_UNIT_ASSIGNED_CONTEXT(
 #26 = PRODUCT_DEFINITION_SHAPE('','',#27);
 #27 = PRODUCT_DEFINITION('design','',#28,#31);
 #28 = PRODUCT_DEFINITION_FORMATION('','',#29);
-#29 = PRODUCT('27_VTail_Ruddervator_R','27_VTail_Ruddervator_R','',(#30)
+#29 = PRODUCT('25_VTail_Ruddervator_R','25_VTail_Ruddervator_R','',(#30)
   );
 #30 = PRODUCT_CONTEXT('',#2,'mechanical');
 #31 = PRODUCT_DEFINITION_CONTEXT('part definition',#2,'design');
@@ -5580,7 +5580,7 @@ SHAPE_REPRESENTATION_RELATIONSHIP() );
 #4156 = ITEM_DEFINED_TRANSFORMATION('','',#11,#15);
 #4157 = PRODUCT_DEFINITION_SHAPE('Placement','Placement of an item',
   #4158);
-#4158 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('22','27_VTail_Ruddervator_R','',
+#4158 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('27','25_VTail_Ruddervator_R','',
   #5,#27,$);
 #4159 = PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#29));
 #4160 = SHAPE_DEFINITION_REPRESENTATION(#4157,#4161);

@@ -142,45 +142,40 @@ def build_carbon_skeleton_manifolds(cfg: AeroTri1200Config = CFG) -> tuple[list[
         * bd.Cylinder(3.0, 2 * cfg.rear_pin_half_len_mm)
     )
 
-    # CF-04: Central Square Tail Boom (14x14 mm OD, 12x12 ID, X = +72..+684 = 612 mm)
+    # CF-04: Central Hollow Round Tail Boom (OD 16 x ID 14 mm, X = +100..+598 = 498 mm <= 500 mm standard stock!)
     x_tb0, x_tb1 = cfg.tail_boom_x_fwd_mm, cfg.tail_boom_x_aft_mm
-    ltb = x_tb1 - x_tb0
-    xtbc = 0.5 * (x_tb0 + x_tb1)
     mfs.append(
-        sw._box_centered(xtbc, 0.0, cfg.tail_boom_z_mm, ltb, 14.0, 14.0)
-        - sw._box_centered(xtbc, 0.0, cfg.tail_boom_z_mm, ltb + 2.0, 12.0, 12.0)
+        sw._cyl_along_x(0.0, cfg.tail_boom_z_mm, x_tb0, x_tb1, 0.5 * cfg.tail_boom_od_mm, 44)
+        - sw._cyl_along_x(0.0, cfg.tail_boom_z_mm, x_tb0 - 1.0, x_tb1 + 1.0, 0.5 * cfg.tail_boom_id_mm, 44)
     )
-    breps.append(bd.Pos(xtbc, 0.0, cfg.tail_boom_z_mm) * (bd.Box(ltb, 14.0, 14.0) - bd.Box(ltb + 2.0, 12.0, 12.0)))
+    breps.append(sp.build_round_cf04_tail_boom(cfg))
 
-    # CF-05: Left & Right Front Tilt-Motor Square Booms (12x12 mm OD, X = -47..+132 = 179 mm)
+    # CF-05: Left & Right Front Tilt-Motor Hollow Round Spines (OD 12 x ID 10 mm, X = -16.5..+87.5 = 104 mm)
     xb0, xb1 = cfg.front_boom_x_fwd_mm, cfg.front_boom_x_aft_mm
-    lfb = xb1 - xb0
-    xfbc = 0.5 * (xb0 + xb1)
     zp = cfg.front_tilt_pivot_z_mm
     xp = cfg.front_rotor_x_mm
     z_strut_bot = cfg.skid_bottom_z_mm + 8.0  # -93.97 mm -> top at -21.97 mm inside 03/04 socket!
     for side in (-1, 1):
         y0 = side * cfg.nacelle_y_mm
         mfs.append(
-            sw._box_centered(xfbc, y0, cfg.front_boom_z_mm, lfb, 12.0, 12.0)
-            - sw._box_centered(xfbc, y0, cfg.front_boom_z_mm, lfb + 2.0, 10.0, 10.0)
+            sw._cyl_along_x(y0, cfg.front_boom_z_mm, xb0, xb1, 0.5 * cfg.front_boom_od_mm, 40)
+            - sw._cyl_along_x(y0, cfg.front_boom_z_mm, xb0 - 1.0, xb1 + 1.0, 0.5 * cfg.front_boom_id_mm, 40)
         )
-        breps.append(bd.Pos(xfbc, y0, cfg.front_boom_z_mm) * (bd.Box(lfb, 12.0, 12.0) - bd.Box(lfb + 2.0, 10.0, 10.0)))
+        breps.append(sp.build_round_cf05_front_boom(side, cfg))
 
         # CF-06: Short Conformal Landing Skid Strut (OD 8 x 72 mm)
         mfs.append(m3d.Manifold.cylinder(cfg.gear_strut_len_mm, 4.0, 4.0, 36).translate([cfg.spar_x_mm, y0, z_strut_bot]))
         breps.append(bd.Pos(cfg.spar_x_mm, y0, z_strut_bot + 0.5 * cfg.gear_strut_len_mm) * bd.Cylinder(4.0, cfg.gear_strut_len_mm))
 
-        # Exact DSSERVO DS3235MG (40.0 x 20.0 x 40.5 mm case + 54.5 x 20.0 x 2.5 mm ears) + Ø20.0 mm 25T Disc + M4x10 Hinge
-        u_seat = cfg.ds3235_seat_u_mm  # +9.00 mm
+        # Exact KST X12-508 V8.0 Inline Tilt Servo (23.0 x 12.0 x 27.5 mm) + Coaxial Ø3.0 mm Stainless Hinge Pin
+        x_srv = xp + cfg.kst_x12_shaft_offset_x_mm
         srv_mf = (
-            sw._box_centered(xp + cfg.ds3235_shaft_offset_x_mm, y0 + side * 1.25, zp, 40.00, 40.50, 20.00)
-            + sw._box_centered(xp + cfg.ds3235_shaft_offset_x_mm, y0 + side * (u_seat + 1.15), zp, 54.50, 2.70, 20.00)
-            + sw._cyl_along_y(xp, zp, y0 + side * 21.0, y0 + side * 25.8, 3.00)
+            sw._box_centered(x_srv, y0 + side * 1.25, zp, 23.00, 27.50, 12.00)
+            + sw._box_centered(x_srv, y0 + side * 5.70, zp, 32.00, 3.60, 12.00)
+            + sw._cyl_along_y(xp, zp, y0 + side * 14.2, y0 + side * 18.4, 2.50)
         )
-        disc_mf = sw._cyl_along_y(xp, zp, y0 + side * 23.5, y0 + side * 26.6, 10.00)
-        m4_mf = sw._cyl_along_y(xp, zp, y0 - side * 29.5, y0 - side * 19.3, 2.10)
-        mfs.extend([srv_mf, disc_mf, m4_mf])
+        pin_mf = sw._cyl_along_y(xp, zp, y0 - side * 23.5, y0 - side * 13.0, 1.50)
+        mfs.extend([srv_mf, pin_mf])
 
         # Swept-wing aileron hinge-pin joiner so ailerons connect cleanly in unified STL
         xh0, zh0 = sw.aileron_hinge_xz_at_y(cfg.aileron_y_start_mm, cfg)
@@ -447,7 +442,7 @@ def main() -> None:
         assy_breps_hover.append(s_assy)
     assy_breps_hover.extend([clevis_l_hov, clevis_r_hov])
 
-    print("=== 2. Building & Exporting 20 Single-Wall (0.42 mm) Ribbed Regular PETG Skin STLs ===")
+    print("=== 2. Building & Exporting 18 Single-Wall (0.42 mm) Ribbed Regular PETG Skin STLs (incl. 1-Piece Monolithic Ailerons) ===")
     vt_l_assy, vt_l_prt = sw.build_vtail_fin(-1, cfg)
     vt_r_assy, vt_r_prt = sw.build_vtail_fin(1, cfg)
     rv_l_assy, rv_l_prt = sw.build_vtail_ruddervator(-1, cfg)
@@ -466,14 +461,12 @@ def main() -> None:
         ("17_Wing_W3_Outboard_R.stl", sw.build_wing_panel_segment(cfg.w3_y_start_mm, cfg.w3_y_end_mm,  1, True, cfg.spar_half_len_mm, False, None, False, (cfg.aileron_y_start_mm, cfg.aileron_y_end_mm), False, cfg)),
         ("18_Wing_W4_Blended_Winglet_L.stl", sw.build_blended_winglet(-1, cfg)),
         ("19_Wing_W4_Blended_Winglet_R.stl", sw.build_blended_winglet( 1, cfg)),
-        ("20_Aileron_Inboard_L.stl", sw.build_aileron_segment(cfg.aileron_y_start_mm, cfg.aileron_y_mid_mm, -1, True, cfg)),
-        ("21_Aileron_Outboard_L.stl", sw.build_aileron_segment(cfg.aileron_y_mid_mm, cfg.aileron_y_end_mm, -1, False, cfg)),
-        ("22_Aileron_Inboard_R.stl", sw.build_aileron_segment(cfg.aileron_y_start_mm, cfg.aileron_y_mid_mm,  1, True, cfg)),
-        ("23_Aileron_Outboard_R.stl", sw.build_aileron_segment(cfg.aileron_y_mid_mm, cfg.aileron_y_end_mm,  1, False, cfg)),
-        ("24_VTail_313mm_Fin_L.stl", (vt_l_assy, vt_l_prt)),
-        ("25_VTail_313mm_Fin_R.stl", (vt_r_assy, vt_r_prt)),
-        ("26_VTail_Ruddervator_L.stl", (rv_l_assy, rv_l_prt)),
-        ("27_VTail_Ruddervator_R.stl", (rv_r_assy, rv_r_prt)),
+        ("20_Aileron_SinglePiece_L.stl", sw.build_aileron_segment(cfg.aileron_y_start_mm, cfg.aileron_y_end_mm, -1, True, cfg)),
+        ("21_Aileron_SinglePiece_R.stl", sw.build_aileron_segment(cfg.aileron_y_start_mm, cfg.aileron_y_end_mm,  1, True, cfg)),
+        ("22_VTail_313mm_Fin_L.stl", (vt_l_assy, vt_l_prt)),
+        ("23_VTail_313mm_Fin_R.stl", (vt_r_assy, vt_r_prt)),
+        ("24_VTail_Ruddervator_L.stl", (rv_l_assy, rv_l_prt)),
+        ("25_VTail_Ruddervator_R.stl", (rv_r_assy, rv_r_prt)),
     ]
 
     w1_print_mf = None
@@ -556,8 +549,9 @@ def main() -> None:
     vtail_tm = sw.manifold_to_trimesh(vt_l_assy + vt_r_assy)
     vtail_span_mm = float(vtail_tm.bounds[1][1] - vtail_tm.bounds[0][1])
 
+    expected_len_mm = 917.0 + (cfg.vtail_le_x_mm - 600.0)
     assert abs(airframe_span_mm - 1200.0) < 1.5, f"Wingspan mismatch: {airframe_span_mm:.2f} mm != 1200.0 mm"
-    assert abs(airframe_len_mm - 917.0) < 1.8, f"Length mismatch: {airframe_len_mm:.2f} mm != 917.0 mm"
+    assert abs(airframe_len_mm - expected_len_mm) < 1.8, f"Length mismatch: {airframe_len_mm:.2f} mm != {expected_len_mm:.2f} mm"
     assert abs(airframe_h_mm - 198.0) < 1.8, f"Height mismatch: {airframe_h_mm:.2f} mm != 198.0 mm"
     assert abs(vtail_span_mm - 313.0) < 1.8, f"V-Tail span mismatch: {vtail_span_mm:.2f} mm != 313.0 mm"
     assert hover_tm.is_watertight, "Assembled Hover drone STL is not watertight!"

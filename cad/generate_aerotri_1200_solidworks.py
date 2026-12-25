@@ -32,12 +32,14 @@ from shapely.geometry import Polygon as ShpPolygon
 from aerotri_1200_config import (
     AeroTri1200Config,
     CFG,
+    aileron_hinge_line_xz_at_y,
     aileron_hinge_xz_at_y,
     fuselage_yz_ring,
     naca4_blunt_coords,
     wing_chord_at_y,
     wing_le_x_at_y,
     wing_section_xz_at_y,
+    winglet_section_xz_at_u,
 )
 import build_structural_parts as sp
 
@@ -181,8 +183,13 @@ def _inset_and_subsample_2d(pts: np.ndarray, inset_mm: float, target_n: int = 45
 
 
 def _airfoil_spline_face_on_plane(pts_2d: np.ndarray, plane: bd.Plane, inset_mm: float = 0.0) -> bd.Face:
-    p2 = _inset_and_subsample_2d(pts_2d, inset_mm=inset_mm, target_n=40)
-    return plane * bd.make_face(bd.Wire([bd.Spline(p2, periodic=False), bd.Line(p2[-1], p2[0])]))
+    p2 = _inset_and_subsample_2d(pts_2d, inset_mm=inset_mm, target_n=44)
+    k_le = int(np.argmin([pt[0] for pt in p2]))
+    if 2 <= k_le <= len(p2) - 3:
+        wire = bd.Wire([bd.Spline(p2[: k_le + 1], periodic=False), bd.Spline(p2[k_le:], periodic=False), bd.Line(p2[-1], p2[0])])
+    else:
+        wire = bd.Wire([bd.Spline(p2, periodic=False), bd.Line(p2[-1], p2[0])])
+    return plane * bd.make_face(wire)
 
 
 def _periodic_spline_face_on_plane(pts_2d: np.ndarray, plane: bd.Plane, inset_mm: float = 0.0, n_ctrl: int = 36) -> bd.Face:
@@ -216,6 +223,13 @@ def _periodic_spline_face_on_plane(pts_2d: np.ndarray, plane: bd.Plane, inset_mm
 def _wing_plane_y(y_signed: float) -> bd.Plane:
     """CRITICAL: z_dir=(0,-1,0) so y_dir = z_dir x x_dir = (0,0,+1) = +Z UPWARD (right-side-up Clark-Y!)."""
     return bd.Plane(origin=(0.0, y_signed, 0.0), x_dir=(1.0, 0.0, 0.0), z_dir=(0.0, -1.0, 0.0))
+
+
+def _cyl_between_3d_bd(p0: tuple[float, float, float], p1: tuple[float, float, float], radius: float) -> bd.Shape:
+    dx, dy, dz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
+    length = math.sqrt(dx * dx + dy * dy + dz * dz)
+    mid = (0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), 0.5 * (p0[2] + p1[2]))
+    return bd.Plane(origin=mid, z_dir=(dx / length, dy / length, dz / length)) * bd.Cylinder(radius, length)
 
 
 def _brep_wing_annular_collar(
@@ -310,44 +324,104 @@ def build_brep_wing_panel(
         internals.append(bd.Pos(0.5 * (x0 + x1), ym, 0.0) * bd.Rot(0.0, 0.0, -ang) * bd.Box(cfg.rib_thickness_mm, seg_len - 0.4, 52.0))
 
     n_int = max(2, round(seg_len / 34.0))
+    bay_y0 = aileron_bay_range[0] - cfg.aileron_cove_gap_y_mm if aileron_bay_range is not None else -1.0
+    bay_y1 = aileron_bay_range[1] + cfg.aileron_cove_gap_y_mm if aileron_bay_range is not None else -1.0
     for k in range(1, n_int):
         yr = y_start_abs + (k / n_int) * seg_len
-        if has_servo_pocket and abs(yr - cfg.wing_servo_y_mm) < 22.0:
+        if has_servo_pocket and abs(yr - cfg.wing_servo_y_mm) < 26.0:
+            continue
+        if aileron_bay_range is not None and (abs(yr - bay_y0) < 5.5 or abs(yr - bay_y1) < 5.5):
             continue
         pr = wing_section_xz_at_y(yr, cfg, n_half=48)
         f_out = _airfoil_spline_face_on_plane(pr, _wing_plane_y(side * (yr - 0.23)), 0.25)
         f_in = _airfoil_spline_face_on_plane(pr, _wing_plane_y(side * (yr - 0.30)), 2.4)
         internals.append(_safe_cut(bd.extrude(f_out, amount=0.46 * side), bd.extrude(f_in, amount=0.60 * side)))
 
+    # Seal W2 outboard (396 mm) & W3 inboard socket-backing (402.3 mm) end bulkheads + bridge blind rear-pin boss so Solids=1!
+    if abs(y_end_abs - cfg.w2_y_end_mm) < 0.5:
+        internals.append(bd.Pos(135.0, side * (y_end_abs - 0.75), 0.0) * bd.Box(210.0, 1.50, 50.0))
+    if abs(y_start_abs - cfg.w3_y_start_mm) < 0.5:
+        internals.append(bd.Pos(135.0, side * (y_start_abs + 6.45), 0.0) * bd.Box(210.0, 1.50, 50.0))
+    if has_rear_pin and pin_blind_end_abs is not None:
+        internals.append(bd.Pos(cfg.rear_pin_x_mm, side * (pin_blind_end_abs - 1.2), 0.0) * bd.Box(26.0, 1.40, 22.0))
+
     cove_cut = None
+    knuckle_raw_lugs: list[bd.Shape] = []
+    hinge_bores: list[bd.Shape] = []
     if aileron_bay_range is not None:
-        ay0 = max(y_start_abs, aileron_bay_range[0])
-        ay1 = min(y_end_abs, aileron_bay_range[1])
+        ay0 = max(y_start_abs, bay_y0)
+        ay1 = min(y_end_abs, bay_y1)
         if ay1 > ay0 + 0.5:
             c_frac = 1.0 - cfg.aileron_chord_frac - 0.015
             xc0 = wing_le_x_at_y(ay0, cfg) + c_frac * wing_chord_at_y(ay0, cfg)
             xc1 = wing_le_x_at_y(ay1, cfg) + c_frac * wing_chord_at_y(ay1, cfg)
-            ymin_c, ymax_c = min(side * ay0, side * ay1), max(side * ay0, side * ay1)
-            eps0 = -1.0 if abs(ay0 - y_start_abs) < 0.2 else 0.0
-            eps1 = 1.0 if abs(ay1 - y_end_abs) < 0.2 else 0.0
-            if side > 0:
-                ymin_c += eps0
-                ymax_c += eps1
-            else:
-                ymin_c -= eps1
-                ymax_c -= eps0
-            ang_c = math.degrees(math.atan2(xc1 - xc0, ay1 - ay0)) * side
-            ym_c, len_c = 0.5 * (ymin_c + ymax_c), abs(ymax_c - ymin_c)
-            cove_cut = bd.Pos(0.5 * (xc0 + xc1) + 45.0, ym_c, 0.0) * bd.Rot(0.0, 0.0, -ang_c) * bd.Box(90.0, len_c, 58.0)
-            internals.append(bd.Pos(0.5 * (xc0 + xc1) - 0.35, ym_c, 0.0) * bd.Rot(0.0, 0.0, -ang_c) * bd.Box(0.70, len_c + 0.6, 48.0))
+            slope_x = (xc1 - xc0) / (ay1 - ay0)
+            ay0_ext = ay0 - (8.0 if abs(ay0 - y_start_abs) < 0.2 else 0.0)
+            ay1_ext = ay1 + (8.0 if abs(ay1 - y_end_abs) < 0.2 else 0.0)
+            x_e0 = xc0 - (0.25 if abs(ay0 - y_start_abs) < 0.2 else 0.0)
+            x_e1 = xc1 - (0.25 if abs(ay1 - y_end_abs) < 0.2 else 0.0)
+            pts_cove = [
+                (x_e0, side * ay0_ext),
+                (x_e0 + 95.0, side * ay0_ext),
+                (x_e1 + 95.0, side * ay1_ext),
+                (x_e1, side * ay1_ext),
+            ]
+            cove_cut = bd.Pos(0.0, 0.0, -30.0) * bd.extrude(bd.make_face(bd.Polygon(*pts_cove, align=None)), amount=60.0)
+
+            yw0 = max(y_start_abs + 0.2, ay0 - 0.4)
+            yw1 = min(y_end_abs - 0.2, ay1 + 0.4)
+            xw0 = xc0 + slope_x * (yw0 - ay0)
+            xw1 = xc0 + slope_x * (yw1 - ay0)
+            pts_wall = [
+                (xw0 - 0.78, side * yw0),
+                (xw0 + 0.15, side * yw0),
+                (xw1 + 0.15, side * yw1),
+                (xw1 - 0.78, side * yw1),
+            ]
+            internals.append(bd.Pos(0.0, 0.0, -25.0) * bd.extrude(bd.make_face(bd.Polygon(*pts_wall, align=None)), amount=50.0))
+
+            # 1. SOLID FLAT INBOARD CLOSING END-WALL + Ø2.20 mm Hinge-Rod Bearing Socket (zero open hole!)
+            if ay0 > y_start_abs + 1.0:
+                internals.append(bd.Pos(xc0 + 25.0, side * (ay0 - 2.25), 0.0) * bd.Box(62.0, 5.20, 50.0))
+                xh_a, zh_a = aileron_hinge_line_xz_at_y(ay0 - 7.8, cfg)
+                xh_b, zh_b = aileron_hinge_line_xz_at_y(ay0 + 0.4, cfg)
+                internals.append(_cyl_between_3d_bd((xh_a, side * (ay0 - 7.8), zh_a), (xh_b, side * (ay0 + 0.4), zh_b), 2.25))
+                xb0, zb0 = aileron_hinge_line_xz_at_y(ay0 - 6.6, cfg)
+                xb1, zb1 = aileron_hinge_line_xz_at_y(ay0 + 2.0, cfg)
+                hinge_bores.append(_cyl_between_3d_bd((xb0, side * (ay0 - 6.6), zb0), (xb1, side * (ay0 + 2.0), zb1), 0.5 * cfg.hinge_pin_bore_mm))
+
+            # 2. SOLID FLAT OUTBOARD CLOSING END-WALL + Ø2.20 mm Hinge-Rod Bearing Socket (zero open hole!)
+            if ay1 < y_end_abs - 1.0:
+                internals.append(bd.Pos(xc1 + 25.0, side * (ay1 + 2.25), 0.0) * bd.Box(62.0, 5.20, 50.0))
+                xh_a, zh_a = aileron_hinge_line_xz_at_y(ay1 - 0.4, cfg)
+                xh_b, zh_b = aileron_hinge_line_xz_at_y(ay1 + 7.8, cfg)
+                internals.append(_cyl_between_3d_bd((xh_a, side * (ay1 - 0.4), zh_a), (xh_b, side * (ay1 + 7.8), zh_b), 2.25))
+                xb0, zb0 = aileron_hinge_line_xz_at_y(ay1 - 2.0, cfg)
+                xb1, zb1 = aileron_hinge_line_xz_at_y(ay1 + 6.6, cfg)
+                hinge_bores.append(_cyl_between_3d_bd((xb0, side * (ay1 - 2.0), zb0), (xb1, side * (ay1 + 6.6), zb1), 0.5 * cfg.hinge_pin_bore_mm))
+
+            # 3. Mid-Span Molded Hinge-Rod Support Knuckles along the Cove Wall!
+            for yk in (cfg.aileron_knuckle_y1_mm, cfg.aileron_knuckle_y2_mm):
+                if max(y_start_abs + 4.0, ay0 + 4.0) < yk < min(y_end_abs - 4.0, ay1 - 4.0):
+                    xc_k = wing_le_x_at_y(yk, cfg) + c_frac * wing_chord_at_y(yk, cfg)
+                    xh_k, zh_k = aileron_hinge_line_xz_at_y(yk, cfg)
+                    xk0, zk0 = aileron_hinge_line_xz_at_y(yk - 1.70, cfg)
+                    xk1, zk1 = aileron_hinge_line_xz_at_y(yk + 1.70, cfg)
+                    lug_cyl = _cyl_between_3d_bd((xk0, side * (yk - 1.70), zk0), (xk1, side * (yk + 1.70), zk1), 2.15)
+                    lug_arm = bd.Pos(0.5 * (xc_k - 1.4 + xh_k), side * yk, zh_k) * bd.Box(xh_k - (xc_k - 1.4), 3.40, 4.10)
+                    knuckle_raw_lugs.append(_only_solids(lug_cyl.fuse(lug_arm)))
+                    xb0, zb0 = aileron_hinge_line_xz_at_y(yk - 3.0, cfg)
+                    xb1, zb1 = aileron_hinge_line_xz_at_y(yk + 3.0, cfg)
+                    hinge_bores.append(_cyl_between_3d_bd((xb0, side * (yk - 3.0), zb0), (xb1, side * (yk + 3.0), zb1), 0.5 * cfg.hinge_pin_bore_mm))
 
     bores: list[bd.Shape] = []
     extra_spigots: list[bd.Shape] = []
     slot_cuts: list[bd.Shape] = []
     slv_t = 0.62
-    lip_len = 5.50
+    is_w3_tip = abs(y_end_abs - cfg.w3_y_end_mm) <= 1.0
+    lip_len = 4.80 if is_w3_tip else 5.50
     slot_d = 5.80
-    outboard_is_male = abs(y_end_abs - cfg.w3_y_end_mm) > 1.0  # W1 (189) & W2 (396) Male Spigot outboard; W3 (535) Female Slot!
+    outboard_is_male = True  # W1 (189), W2 (396), AND W3 (535 -> W4 Winglet!) all have outboard Male Spigots!
 
     # Inboard (y_start_abs) Female Airfoil Perimeter Receiving Slot + Inner Backing Wall!
     internals.append(
@@ -357,16 +431,27 @@ def build_brep_wing_panel(
         _brep_wing_annular_collar(side * (y_start_abs - 0.3), side * (y_start_abs + slot_d), y_start_abs, y_start_abs + 6.4, 0.62, 2.18, 0.0, cfg)
     )
 
-    if outboard_is_male:
-        extra_spigots.append(
-            _brep_wing_annular_collar(side * (y_end_abs - 0.6), side * (y_end_abs + lip_len), y_end_abs, y_end_abs + 6.4, 0.90, 1.90, 0.06, cfg)
-        )
-    else:
+    tip_span_ref = 5.8 if is_w3_tip else 6.4
+    extra_spigots.append(
+        _brep_wing_annular_collar(side * (y_end_abs - 0.6), side * (y_end_abs + lip_len), y_end_abs, y_end_abs + tip_span_ref, 0.92, 1.88, 0.06, cfg)
+    )
+    if is_w3_tip:
+        # W3 outboard tip (Y = 535 mm): Flat closing bulkhead + Tubular Alignment Pipe Spigot (OD 7.60 / ID 5.20 mm) plugging into W4 Winglet!
+        internals.append(bd.Pos(140.0, side * (y_end_abs - 0.75), 0.0) * bd.Box(160.0, 1.50, 40.0))
         internals.append(
-            _brep_wing_annular_collar(side * (y_end_abs - 5.6), side * y_end_abs, y_end_abs - 6.0, y_end_abs, 0.50, 2.95, 0.0, cfg)
+            bd.Pos(cfg.winglet_pipe_x_mm, side * (y_end_abs - 5.0), cfg.winglet_pipe_z_mm)
+            * bd.Rot(90.0, 0.0, 0.0)
+            * bd.Cylinder(4.60, 10.0)
         )
-        slot_cuts.append(
-            _brep_wing_annular_collar(side * (y_end_abs - 4.8), side * (y_end_abs + 0.3), y_end_abs - 6.0, y_end_abs, 0.62, 2.18, 0.0, cfg)
+        extra_spigots.append(
+            bd.Pos(cfg.winglet_pipe_x_mm, side * (y_end_abs + 0.5 * (lip_len - 0.8)), cfg.winglet_pipe_z_mm)
+            * bd.Rot(90.0, 0.0, 0.0)
+            * bd.Cylinder(3.80, lip_len + 0.8)
+        )
+        bores.append(
+            bd.Pos(cfg.winglet_pipe_x_mm, side * (y_end_abs + 0.5 * (lip_len - 10.0)), cfg.winglet_pipe_z_mm)
+            * bd.Rot(90.0, 0.0, 0.0)
+            * bd.Cylinder(2.60, lip_len + 12.0)
         )
 
     if has_spar:
@@ -436,7 +521,7 @@ def build_brep_wing_panel(
             )
 
     if has_wire_conduit:
-        ye = min(y_end_abs, 240.5)
+        ye = min(y_end_abs, cfg.wing_servo_y_mm - 22.0)
         if ye > y_start_abs:
             internals.append(
                 bd.Pos(cfg.wire_conduit_x_mm, side * 0.5 * (y_start_abs + ye), cfg.wire_conduit_z_mm)
@@ -453,7 +538,7 @@ def build_brep_wing_panel(
                 * bd.Rot(90.0, 0.0, 0.0)
                 * bd.Cylinder(4.10, slot_d + 0.7)
             )
-            w_outboard_through = y_end_abs < 240.0
+            w_outboard_through = y_end_abs < (cfg.wing_servo_y_mm - 25.0)
             if w_outboard_through and outboard_is_male:
                 extra_spigots.append(
                     bd.Pos(cfg.wire_conduit_x_mm, side * (y_end_abs + 0.5 * (lip_len - 0.8)), cfg.wire_conduit_z_mm)
@@ -461,30 +546,40 @@ def build_brep_wing_panel(
                     * bd.Cylinder(3.90, lip_len + 0.8)
                 )
             b_y0 = y_start_abs - 1.5
-            b_y1 = (y_end_abs + lip_len + 1.5) if (w_outboard_through and outboard_is_male) else (ye + 0.75)
+            b_y1 = (y_end_abs + lip_len + 1.5) if (w_outboard_through and outboard_is_male) else (ye + 1.0)
             bores.append(
                 bd.Pos(cfg.wire_conduit_x_mm, side * 0.5 * (b_y0 + b_y1), cfg.wire_conduit_z_mm)
                 * bd.Rot(90.0, 0.0, 0.0)
                 * bd.Cylinder(3.10, b_y1 - b_y0)
             )
 
-    # Open-Underside Recessed Exact TowerPro MG90S Bay (22.80 x 12.20 mm, 16.50 mm depth, 27.50 mm M2 pitch)
-    # + Full-Depth Forward-Side Drop-In Servo-Wire Channel curving around inboard M2 pillar into internal wire conduit!
+    # Open-Underside Recessed Exact TowerPro MG90S Bay (centered to drive exact 50% middle of 1-piece aileron at |Y| = 383.00 mm!)
+    # + Full-Height 8.60 x 9.35 mm Wire Pass-Through Holes directly through BOTH M2 Support Walls into the internal wing wire pipe!
     if has_servo_pocket:
-        sy_c = side * cfg.wing_servo_y_mm
+        ys_abs = cfg.wing_servo_y_mm
+        sy_c = side * ys_abs
         sx_c = cfg.wing_servo_x_mm
-        z_seat = cfg.wing_servo_seat_z_mm  # -9.00 mm
+        z_seat = cfg.wing_servo_seat_z_mm  # -9.20 mm
         hp = 0.5 * cfg.mg90s_hole_pitch_mm  # 13.75 mm (27.50 mm exact!)
         pocket_d = cfg.mg90s_bottom_to_tab_mm + 0.30  # 16.80 mm
-        internals.append(bd.Pos(sx_c - 1.6, sy_c - side * 1.0, -1.0) * bd.Box(19.2, 39.2, 20.0))
-        bores.append(bd.Pos(sx_c - 7.8, side * 259.0, 0.5 * (-20.0 + 2.2)) * bd.Box(3.6, 38.4, 22.2))
-        bores.append(bd.Pos(sx_c - 7.8, side * 305.0, -0.5) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(1.8, 62.0))
-        bores.append(bd.Pos(sx_c - 3.8, side * 240.8, -1.2) * bd.Box(11.2, 3.4, 5.8))
-        bores.append(bd.Pos(sx_c, sy_c, 0.5 * (-20.0 + z_seat)) * bd.Box(13.00, 33.20, z_seat - (-20.0)))
-        bores.append(bd.Pos(sx_c, sy_c, 0.5 * (-20.0 + z_seat + pocket_d)) * bd.Box(cfg.mg90s_body_w_mm + 0.40, cfg.mg90s_body_l_mm + 0.50, (z_seat + pocket_d) - (-20.0)))
-        for dy_h in (-hp, hp):
-            bores.append(bd.Pos(sx_c, sy_c + dy_h, 0.5 * (-20.0 + z_seat + 8.5)) * bd.Cylinder(0.90, (z_seat + 8.5) - (-20.0)))
+        internals.append(bd.Pos(sx_c - 2.4, side * (ys_abs - 1.2), -1.0) * bd.Box(20.8, 49.6, 22.0))
+        servo_bores = [
+            bd.Pos(sx_c, sy_c, 0.5 * (-20.0 + z_seat)) * bd.Box(13.00, 33.20, z_seat - (-20.0)),
+            bd.Pos(sx_c, sy_c, 0.5 * (-21.3 + z_seat + pocket_d)) * bd.Box(cfg.mg90s_body_w_mm + 0.40, cfg.mg90s_body_l_mm + 0.50, (z_seat + pocket_d) - (-21.3)),
+            # Direct Wire Pass-Through Holes (8.60 x 9.35 mm, Z = -2.025..+7.325 mm) through BOTH Inboard & Outboard M2 Support Walls!
+            bd.Pos(sx_c, side * (ys_abs - 17.0), 2.65) * bd.Box(8.60, 13.00, 9.35),
+            bd.Pos(sx_c, side * (ys_abs - 21.7), -0.60) * bd.Box(7.70, 5.00, 8.10),
+            bd.Pos(sx_c, side * (ys_abs + 16.0), 2.60) * bd.Box(8.50, 11.00, 9.25),
+            # Enclosed internal wire turnaround & return duct (non-coplanar staggered bounds, 1.15 mm solid wall to pocket!)
+            bd.Pos(112.1, side * (ys_abs + 19.2), 1.70) * bd.Box(15.60, 3.80, 6.90),
+            bd.Pos(106.6, side * (ys_abs - 1.2), 1.65) * bd.Box(3.90, 43.80, 6.40),
+            bd.Pos(112.0, side * (ys_abs - 21.1), 1.45) * bd.Box(14.20, 4.20, 6.40),
+            bd.Pos(sx_c, sy_c - hp, 0.5 * (-22.5 + z_seat + 6.40)) * bd.Cylinder(0.90, (z_seat + 6.40) - (-22.5)),
+            bd.Pos(sx_c, sy_c + hp, 0.5 * (-23.2 + z_seat + 6.40)) * bd.Cylinder(0.90, (z_seat + 6.40) - (-23.2)),
+        ]
+        bores.append(_only_solids(servo_bores[0].fuse(*servo_bores[1:])))
 
+    bores.extend(hinge_bores)
     mid_clip = bd.loft(
         [
             _airfoil_spline_face_on_plane(p_start, _wing_plane_y(y0), 0.18),
@@ -495,13 +590,31 @@ def build_brep_wing_panel(
     assy = _safe_union([shell, _safe_common(_safe_union(internals), mid_clip)] + extra_spigots)
     if cove_cut is not None:
         assy = _safe_cut(assy, cove_cut)
-    all_cuts = bores + slot_cuts
-    if all_cuts:
-        assy = _safe_cut(assy, all_cuts)
+    if knuckle_raw_lugs:
+        clipped_lugs = [_safe_common(lg, mid_clip) for lg in knuckle_raw_lugs]
+        assy = _safe_union([assy] + clipped_lugs)
+    if slot_cuts:
+        assy = _safe_cut(assy, slot_cuts)
+    if bores:
+        assy = _safe_cut(assy, bores)
 
     rot_x = -90.0 if side > 0 else 90.0
     prt = sp.place_on_print_bed(assy, rot=(rot_x, 0.0, 0.0))
     return assy, prt
+
+
+def apply_brep_pitot_ports_w1_l(w1_l_shape: bd.Shape, cfg: AeroTri1200Config = CFG) -> bd.Shape:
+    """Cut the mid-corridor Matek ASPD-4525 Pitot probe collar port, 20x20x4.5 mm PCB internal bay clearance,
+    and I2C wire ports strictly on Port Inboard Wing 12_Wing_W1_Inboard_L at Y = cfg.pitot_y_mm (-75.50 mm)."""
+    yp = cfg.pitot_y_mm
+    xle_p = wing_le_x_at_y(abs(yp), cfg)
+    pitot_cuts = [
+        bd.Pos(xle_p + 6.0, yp, 0.80) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.20, 20.0),
+        bd.Pos(xle_p + 34.0, yp, 0.0) * bd.Box(21.2, 21.2, 5.60),
+        bd.Pos(95.5, yp, 8.20) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.65, 23.0),
+        bd.Pos(110.25, yp, -0.35) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.05, 12.5),
+    ]
+    return _safe_cut(w1_l_shape, pitot_cuts)
 
 
 def build_brep_blended_winglet(side: int = 1, cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.Shape]:
@@ -512,33 +625,23 @@ def build_brep_blended_winglet(side: int = 1, cfg: AeroTri1200Config = CFG) -> t
     c_tip = cfg.winglet_tip_chord_mm
     x_le0 = wing_le_x_at_y(y0, cfg)
 
-    root_ref = wing_section_xz_at_y(y0, cfg, n_half=44)
-    raw_ref = naca4_blunt_coords(c0, cfg.airfoil_camber_m, cfg.airfoil_camber_p, cfg.airfoil_thickness_t, cfg.te_blunt_thickness_mm, 44)
-    z_shift0 = float(np.mean(root_ref[:, 1]) - np.mean(raw_ref[:, 1]))
-
-    outer_faces, inner_faces, mid_faces = [], [], []
-    u_vals = [0.0, 0.25, 0.55, 0.82, 1.0]
-    for k, u in enumerate(u_vals):
+    outer_faces, mid_faces = [], []
+    u_vals = [0.0, 0.09, 0.25, 0.52, 0.78, 1.0]
+    for u in u_vals:
         y_abs = y0 + u * dy_tot
-        z_off = dz_tot * (0.68 * u + 0.32 * (u**1.6))
-        x_off = cfg.winglet_sweep_x_mm * (u**1.25)
-        chord = c0 + (c_tip - c0) * (u**1.1)
-        pts = naca4_blunt_coords(
-            chord_mm=chord,
-            m=cfg.airfoil_camber_m * (1.0 - 0.7 * u),
-            p=cfg.airfoil_camber_p,
-            t=cfg.airfoil_thickness_t * (1.0 - 0.16 * u),
-            te_thick_mm=cfg.te_blunt_thickness_mm,
-            n_half=44,
-        )
-        pts[:, 0] += x_le0 + x_off
-        pts[:, 1] += z_shift0 + z_off
+        pts = winglet_section_xz_at_u(u, cfg, n_half=48)
         pl = _wing_plane_y(side * y_abs)
         outer_faces.append(_airfoil_spline_face_on_plane(pts, pl, 0.0))
         mid_faces.append(_airfoil_spline_face_on_plane(pts, pl, 0.18))
-        if k < len(u_vals) - 1:
-            pl_in = _wing_plane_y(side * (y_abs - 0.25 if k == 0 else y_abs))
-            inner_faces.append(_airfoil_spline_face_on_plane(pts, pl_in, 2.2 if k == 0 else cfg.skin_wall_mm))
+
+    # Hollow single-wall cavity starts at u = 0.105 (Y_abs = 541.8 mm, cleanly outboard of the 5.15 mm deep female receiving slot!)
+    inner_faces = []
+    u_cav = [0.105, 0.30, 0.56, 0.80, 0.98]
+    for k, u in enumerate(u_cav):
+        y_abs = y0 + u * dy_tot
+        pts = winglet_section_xz_at_u(u, cfg, n_half=48)
+        ins = 1.4 if k == len(u_cav) - 1 else cfg.skin_wall_mm
+        inner_faces.append(_airfoil_spline_face_on_plane(pts, _wing_plane_y(side * y_abs), ins))
 
     outer = bd.loft(outer_faces, ruled=False)
     cavity = bd.loft(inner_faces, ruled=False)
@@ -549,12 +652,25 @@ def build_brep_blended_winglet(side: int = 1, cfg: AeroTri1200Config = CFG) -> t
     web = (
         bd.Pos(0.5 * (xw0 + xw1), side * (y0 + 0.5 * dy_tot), 0.5 * dz_tot)
         * bd.Rot(0.0, 0.0, -ang)
-        * bd.Box(cfg.rib_thickness_mm, dy_tot - 1.0, dz_tot + 35.0)
+        * bd.Box(cfg.rib_thickness_mm, dy_tot - 2.0, dz_tot + 35.0)
     )
-    wl_spigot = _brep_wing_annular_collar(
-        side * (y0 + 0.6), side * (y0 - 4.50), y0 - 6.0, y0, 0.90, 1.90, 0.06, cfg
+    body = _safe_union([_safe_cut(outer, cavity), _safe_common(web, mid_wl)])
+
+    # Inboard (Y = 535.0 mm) 5.15 mm Deep Female Airfoil Perimeter Receiving Slot + Counterbored Circular Pipe Socket (ID 8.00 mm)!
+    wl_airfoil_slot = _brep_wing_annular_collar(
+        side * (y0 - 0.3), side * (y0 + 5.15), y0, y0 + 5.8, 0.62, 2.18, 0.0, cfg
     )
-    assy = _safe_union([_safe_cut(outer, cavity), _safe_common(web, mid_wl), wl_spigot])
+    wl_pipe_slot = (
+        bd.Pos(cfg.winglet_pipe_x_mm, side * (y0 + 2.35), cfg.winglet_pipe_z_mm)
+        * bd.Rot(90.0, 0.0, 0.0)
+        * bd.Cylinder(4.00, 5.70)
+    )
+    wl_pipe_bore = (
+        bd.Pos(cfg.winglet_pipe_x_mm, side * (y0 + 2.75), cfg.winglet_pipe_z_mm)
+        * bd.Rot(90.0, 0.0, 0.0)
+        * bd.Cylinder(2.60, 6.50)
+    )
+    assy = _safe_cut(_safe_cut(body, wl_airfoil_slot), [wl_pipe_slot, wl_pipe_bore])
     rot_x = -90.0 if side > 0 else 90.0
     prt = sp.place_on_print_bed(assy, rot=(rot_x, 0.0, 0.0))
     return assy, prt
@@ -632,20 +748,31 @@ def build_brep_aileron_segment(
     web = bd.Pos(xm_h + 13.0, ym, zm_h) * bd.Rot(0.0, 0.0, -ang_h) * bd.Box(cfg.rib_thickness_mm, seg_len - 0.4, 24.0)
 
     internals = [pin_sleeve, web]
-    xh_horn, zh_horn = aileron_hinge_xz_at_y(y_start_abs + 18.0, cfg)
-    yh_horn = side * (y_start_abs + 18.0)
+    knuckle_cuts = []
+    for yk in (cfg.aileron_knuckle_y1_mm, cfg.aileron_knuckle_y2_mm):
+        if y_start_abs + 4.0 < yk < y_end_abs - 4.0:
+            xh_k, zh_k = aileron_hinge_line_xz_at_y(yk, cfg)
+            internals.append(bd.Pos(xh_k + 0.8, side * yk, zh_k) * bd.Box(11.0, 7.20, 16.0))
+            knuckle_cuts.append(bd.Pos(xh_k - 1.2, side * yk, zh_k) * bd.Box(7.60, 4.80, 16.0))
+
+    y_horn_abs = 0.5 * (y_start_abs + y_end_abs)
+    xh_horn, zh_horn = aileron_hinge_line_xz_at_y(y_horn_abs, cfg)
+    yh_horn = side * y_horn_abs
     if has_horn_slot:
-        internals.append(bd.Pos(xh_horn + 10.0, yh_horn, zh_horn - 1.5) * bd.Box(19.0, 8.6, 12.0))
+        internals.append(bd.Pos(xh_horn + 8.0, yh_horn, zh_horn - 1.5) * bd.Box(19.0, 9.2, 14.0))
 
     mid_ail = bd.loft([ail_face(y_start_abs, side * y_start_abs, 0.18), ail_face(y_end_abs, side * y_end_abs, 0.18)], ruled=True)
     assy = _safe_cut(_safe_union([shell, _safe_common(_safe_union(internals), mid_ail)]), pin_bore)
+    if knuckle_cuts:
+        assy = _safe_cut(assy, knuckle_cuts)
     if has_horn_slot:
         assy = _safe_cut(
             assy,
             [
-                bd.Pos(xh_horn + 10.0, yh_horn, zh_horn - 3.5) * bd.Box(14.0, 1.6, 8.0),
-                bd.Pos(xh_horn + 6.0, yh_horn + side * 2.5, zh_horn - 5.0) * bd.Cylinder(0.925, 14.0),
-                bd.Pos(xh_horn + 14.0, yh_horn + side * 2.5, zh_horn - 5.0) * bd.Cylinder(0.925, 14.0),
+                bd.Pos(xh_horn + 8.0, yh_horn, zh_horn - 3.5) * bd.Box(14.0, 1.6, 8.0),
+                bd.Pos(xh_horn + 8.0, yh_horn + side * 2.0, zh_horn - 7.45) * bd.Box(14.0, 5.6, 8.0),
+                bd.Pos(xh_horn + 4.0, yh_horn + side * 2.5, zh_horn - 5.0) * bd.Cylinder(0.925, 14.0),
+                bd.Pos(xh_horn + 12.0, yh_horn + side * 2.5, zh_horn - 5.0) * bd.Cylinder(0.925, 14.0),
             ],
         )
 
@@ -674,6 +801,7 @@ def _place_vtail_on_aircraft(local_shape: bd.Shape, side: int, cfg: AeroTri1200C
 def build_brep_vtail_fin(side: int = 1, cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.Shape]:
     span = cfg.vtail_slant_span_mm
     swp = cfg.vtail_le_sweep_mm
+    s_root = 3.00  # Flush root datum plane mating with 06_VTail_Hub's sculpted NACA 00105 root saddle!
 
     def fin_pts(s_mm: float) -> np.ndarray:
         u = max(0.0, min(1.0, s_mm / span))
@@ -684,25 +812,42 @@ def build_brep_vtail_fin(side: int = 1, cfg: AeroTri1200Config = CFG) -> tuple[b
 
     outer = bd.loft(
         [
-            _airfoil_spline_face_on_plane(fin_pts(0.0), _vtail_plane_z(0.0), 0.0),
+            _airfoil_spline_face_on_plane(fin_pts(s_root), _vtail_plane_z(s_root), 0.0),
             _airfoil_spline_face_on_plane(fin_pts(span), _vtail_plane_z(span), 0.0),
         ],
         ruled=True,
     )
     cav = bd.loft(
         [
-            _airfoil_spline_face_on_plane(fin_pts(0.85), _vtail_plane_z(0.85), cfg.skin_wall_mm),
+            _airfoil_spline_face_on_plane(fin_pts(s_root + 6.60), _vtail_plane_z(s_root + 6.60), cfg.skin_wall_mm),
             _airfoil_spline_face_on_plane(fin_pts(span - 0.85), _vtail_plane_z(span - 0.85), cfg.skin_wall_mm),
         ],
         ruled=True,
     )
     root_open = bd.loft(
         [
-            _airfoil_spline_face_on_plane(fin_pts(0.0), _vtail_plane_z(-0.4), 2.2),
-            _airfoil_spline_face_on_plane(fin_pts(1.2), _vtail_plane_z(1.2), 2.2),
+            _airfoil_spline_face_on_plane(fin_pts(s_root), _vtail_plane_z(s_root - 0.40), 2.95),
+            _airfoil_spline_face_on_plane(fin_pts(s_root + 6.80), _vtail_plane_z(s_root + 6.80), 2.95),
         ],
         ruled=True,
     )
+    # 5.55 mm Deep Prismatic Double-Wall Female NACA 00105 Root Receiving Slot (s = 3.00..8.55 mm) + Ø7.30 mm Pipe Socket!
+    root_slot_outer = bd.loft(
+        [
+            sp._vtail_common_spigot_face(s_root - 0.40, s_root, s_root + 5.80, 0.62, cfg),
+            sp._vtail_common_spigot_face(s_root + 5.55, s_root, s_root + 5.80, 0.62, cfg),
+        ],
+        ruled=True,
+    )
+    root_slot_inner = bd.loft(
+        [
+            sp._vtail_common_spigot_face(s_root - 0.80, s_root, s_root + 5.80, 2.15, cfg),
+            sp._vtail_common_spigot_face(s_root + 5.90, s_root, s_root + 5.80, 2.15, cfg),
+        ],
+        ruled=True,
+    )
+    root_airfoil_slot = _safe_cut(root_slot_outer, root_slot_inner)
+    root_pipe_socket = bd.Pos(32.0, 0.0, s_root + 2.55) * bd.Cylinder(3.65, 6.10)
     shell = _safe_cut(outer, [cav, root_open])
 
     sc0, sc1 = 14.0, 167.0
@@ -710,25 +855,56 @@ def build_brep_vtail_fin(side: int = 1, cfg: AeroTri1200Config = CFG) -> tuple[b
     xc0 = swp * (sc0 / span) + 0.68 * (cfg.vtail_root_chord_mm + (sc0 / span) * (cfg.vtail_tip_chord_mm - cfg.vtail_root_chord_mm))
     xc1 = swp * (sc1 / span) + 0.68 * (cfg.vtail_root_chord_mm + (sc1 / span) * (cfg.vtail_tip_chord_mm - cfg.vtail_root_chord_mm))
     ang_c = math.degrees(math.atan2(xc1 - xc0, lenc))
-    cove_cut = bd.Pos(0.5 * (xc0 + xc1) + 32.0, 0.0, zcm) * bd.Rot(0.0, ang_c, 0.0) * bd.Box(64.0, 30.0, lenc)
-    cove_wall = bd.Pos(0.5 * (xc0 + xc1) - 0.32, 0.0, zcm) * bd.Rot(0.0, ang_c, 0.0) * bd.Box(0.65, 24.0, lenc + 2.0)
+    # Pure Z-end-aligned swept cove prism (y_dir = z_dir x x_dir = (0,-1,0)x(1,0,0) = (0,0,+1) = +Z_span; extrudes Y=+16..-16!)
+    pl_vtc = bd.Plane(origin=(0.0, 16.0, 0.0), x_dir=(1.0, 0.0, 0.0), z_dir=(0.0, -1.0, 0.0))
+    cove_cut = bd.extrude(
+        pl_vtc * bd.make_face(bd.Polygon((xc0, sc0), (xc0 + 68.0, sc0), (xc1 + 68.0, sc1), (xc1, sc1), align=None)),
+        amount=32.0,
+    )
+    cove_wall = bd.Pos(0.5 * (xc0 + xc1) - 0.32, 0.0, zcm) * bd.Rot(0.0, ang_c, 0.0) * bd.Box(0.75, 24.0, lenc + 2.0)
+    end_wall_root = bd.Pos(xc0 + 20.0, 0.0, sc0 - 2.1) * bd.Box(52.0, 24.0, 4.8)
+    end_wall_tip = bd.Pos(xc1 + 20.0, 0.0, sc1 + 2.1) * bd.Box(52.0, 24.0, 4.8)
 
-    internals = [cove_wall, bd.Pos(32.0, 0.0, 48.0) * bd.Cylinder(2.15 + 0.65, 96.0)]
+    xh_rv0 = swp * (15.0 / span) + 0.715 * (cfg.vtail_root_chord_mm + (15.0 / span) * (cfg.vtail_tip_chord_mm - cfg.vtail_root_chord_mm))
+    xh_rv1 = swp * (166.0 / span) + 0.715 * (cfg.vtail_root_chord_mm + (166.0 / span) * (cfg.vtail_tip_chord_mm - cfg.vtail_root_chord_mm))
+    rv_slp = (xh_rv1 - xh_rv0) / (166.0 - 15.0)
+    rv_pin_boss = _cyl_between_3d_bd(
+        (xh_rv0 + rv_slp * (8.5 - 15.0), 0.0, 8.5),
+        (xh_rv0 + rv_slp * (172.5 - 15.0), 0.0, 172.5),
+        2.05,
+    )
+    rv_pin_bore = _cyl_between_3d_bd(
+        (xh_rv0 + rv_slp * (9.2 - 15.0), 0.0, 9.2),
+        (xh_rv0 + rv_slp * (171.8 - 15.0), 0.0, 171.8),
+        0.5 * cfg.hinge_pin_bore_mm,
+    )
+
+    internals = [
+        cove_wall,
+        end_wall_root,
+        end_wall_tip,
+        rv_pin_boss,
+        bd.Pos(32.0, 0.0, 0.5 * (s_root + 96.0)) * bd.Cylinder(2.15 + 0.65, 96.0 - s_root),
+        bd.Pos(32.0, 0.0, s_root + 3.30) * bd.Cylinder(4.60, 6.60),
+    ]
     for frac in (0.20, 0.48):
         xw0 = frac * cfg.vtail_root_chord_mm
         xw1 = swp + frac * cfg.vtail_tip_chord_mm
         ang_w = math.degrees(math.atan2(xw1 - xw0, span))
-        internals.append(bd.Pos(0.5 * (xw0 + xw1), 0.0, 0.5 * span) * bd.Rot(0.0, ang_w, 0.0) * bd.Box(cfg.rib_thickness_mm, 24.0, span - 1.0))
+        internals.append(bd.Pos(0.5 * (xw0 + xw1), 0.0, 0.5 * (s_root + span)) * bd.Rot(0.0, ang_w, 0.0) * bd.Box(cfg.rib_thickness_mm, 24.0, (span - s_root) - 1.0))
 
-    spar_bore = bd.Pos(32.0, 0.0, 47.0) * bd.Cylinder(2.15, 96.0)
+    spar_bore = bd.Pos(32.0, 0.0, 48.0) * bd.Cylinder(2.15, 96.0)
     mid_fin = bd.loft(
         [
-            _airfoil_spline_face_on_plane(fin_pts(0.0), _vtail_plane_z(0.0), 0.18),
+            _airfoil_spline_face_on_plane(fin_pts(s_root), _vtail_plane_z(s_root), 0.18),
             _airfoil_spline_face_on_plane(fin_pts(span), _vtail_plane_z(span), 0.18),
         ],
         ruled=True,
     )
-    local_fin = _safe_cut(_safe_union([shell, _safe_common(_safe_union(internals), mid_fin)]), [cove_cut, spar_bore])
+    local_fin = _safe_cut(
+        _safe_union([shell, _safe_common(_safe_union(internals), mid_fin)]),
+        [cove_cut, spar_bore, rv_pin_bore, root_airfoil_slot, root_pipe_socket],
+    )
     prt = sp.place_on_print_bed(local_fin)
     assy = _place_vtail_on_aircraft(local_fin, side, cfg)
     return assy, prt
@@ -798,21 +974,24 @@ def _fuse_yz_raw(x_mm: float, cfg: AeroTri1200Config = CFG, n_pts: int = 72) -> 
 
 
 def build_brep_fuselage_f1(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.Shape]:
-    """PART 08b: Class-A NURBS Forward 6S Battery Bay (X = -145..+4 mm) with M3 Hood, Canopy & Bulkhead Ports."""
+    """PART 08b: Class-A NURBS Forward 6S Battery Bay (X = -145..+4 mm) with 360-deg Double-Wall Nose Receiving Slot,
+    2x Counterbored Front Pipe Sockets, and 360-deg Aft Male Collar + 2x Aft Pipe Spigots!"""
     x0, x1 = cfg.fuse_x_nose_mm, cfg.fuse_x_f1_f2_mm
     xs_out = [x0, -112.0, -74.0, -32.0, x1]
     outer = bd.loft([_periodic_spline_face_on_plane(_fuse_yz_raw(x, cfg), _fuse_plane_x(x), 0.0) for x in xs_out], ruled=False)
 
+    yz_x0 = _fuse_yz_raw(x0, cfg)
+    yz_x1 = _fuse_yz_raw(x1, cfg)
     cav_open_fwd = bd.loft(
         [
-            _periodic_spline_face_on_plane(_fuse_yz_raw(x0, cfg), _fuse_plane_x(x0 - 0.4), 1.15),
-            _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 6.4, cfg), _fuse_plane_x(x0 + 6.4), 1.15),
+            _periodic_spline_face_on_plane(yz_x0, _fuse_plane_x(x0 - 0.4), 4.10),
+            _periodic_spline_face_on_plane(yz_x0, _fuse_plane_x(x0 + 7.2), 4.10),
         ],
         ruled=True,
     )
     cav_main = bd.loft(
         [
-            _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 6.0, cfg), _fuse_plane_x(x0 + 6.0), 0.52),
+            _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 7.0, cfg), _fuse_plane_x(x0 + 7.0), 0.52),
             _periodic_spline_face_on_plane(_fuse_yz_raw(-95.0, cfg), _fuse_plane_x(-95.0), 0.52),
             _periodic_spline_face_on_plane(_fuse_yz_raw(-48.0, cfg), _fuse_plane_x(-48.0), 0.52),
             _periodic_spline_face_on_plane(_fuse_yz_raw(x1 - 1.0, cfg), _fuse_plane_x(x1 - 1.0), 0.52),
@@ -821,58 +1000,109 @@ def build_brep_fuselage_f1(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
     )
     cav_open_aft = bd.loft(
         [
-            _periodic_spline_face_on_plane(_fuse_yz_raw(x1 - 1.4, cfg), _fuse_plane_x(x1 - 1.4), 4.0),
-            _periodic_spline_face_on_plane(_fuse_yz_raw(x1, cfg), _fuse_plane_x(x1 + 0.4), 4.0),
+            _periodic_spline_face_on_plane(yz_x1, _fuse_plane_x(x1 - 1.4), 4.0),
+            _periodic_spline_face_on_plane(yz_x1, _fuse_plane_x(x1 + 0.4), 4.0),
         ],
         ruled=True,
+    )
+    # 360-deg Front Female Perimeter Receiving Slot (6.30 mm deep: X = -145.0 .. -138.7 mm, inset 1.05..2.75 mm) receiving 08a Nose Hood!
+    f1_fwd_slot = _safe_cut(
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_x0, _fuse_plane_x(x0 - 0.4), 1.05),
+                _periodic_spline_face_on_plane(yz_x0, _fuse_plane_x(x0 + 6.3), 1.05),
+            ],
+            ruled=True,
+        ),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_x0, _fuse_plane_x(x0 - 0.8), 2.75),
+                _periodic_spline_face_on_plane(yz_x0, _fuse_plane_x(x0 + 6.7), 2.75),
+            ],
+            ruled=True,
+        ),
     )
     shell = _safe_cut(outer, [cav_open_fwd, cav_main, cav_open_aft])
 
     cx0, cx1 = cfg.canopy_x_fwd_mm, cfg.canopy_x_aft_mm
     cx_mid, clen = 0.5 * (cx0 + cx1), cx1 - cx0
     internals = [
-        bd.Pos(0.5 * ((x0 + 7.0) + (x1 - 1.0)), 0.0, -45.8) * bd.Box((x1 - 1.0) - (x0 + 7.0), 62.0, 1.4),
+        bd.Pos(0.5 * ((x0 + 7.2) + (x1 - 1.2)), 0.0, -45.95) * bd.Box((x1 - 1.2) - (x0 + 7.2), 76.0, 1.4),
         bd.Pos(cx_mid, -24.2, 8.0) * bd.Box(clen + 4.0, 2.4, 12.0),
         bd.Pos(cx_mid,  24.2, 8.0) * bd.Box(clen + 4.0, 2.4, 12.0),
-        bd.Pos(-1.5, 0.0, 10.5) * bd.Box(5.0, 14.0, 7.0),
+        bd.Pos(-1.5, 0.0, 8.85) * bd.Box(5.0, 52.0, 5.0),
+        # Front 2x Counterbored Pipe-Socket Bosses (Y = +-26.5, Z = -31.6) + radial webs to inner slot wall!
+        bd.Pos(x0 + 3.6, -26.5, -31.6) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.90, 7.2),
+        bd.Pos(x0 + 3.6,  26.5, -31.6) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.90, 7.2),
+        bd.Pos(x0 + 3.6, -32.2, -31.6) * bd.Box(7.2, 9.0, 3.6),
+        bd.Pos(x0 + 3.6,  32.2, -31.6) * bd.Box(7.2, 9.0, 3.6),
+        # Aft 2x Pipe-Spigot Anchor Sleeves (Y = +-34.5, Z = -40.5) + radial hull/floor webs + 3x M3 Bulkhead Bosses!
+        bd.Pos(x1 - 3.25, -34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.60, 6.5),
+        bd.Pos(x1 - 3.25,  34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.60, 6.5),
+        bd.Pos(x1 - 3.8, -39.5, -40.5) * bd.Box(5.4, 12.0, 3.6),
+        bd.Pos(x1 - 3.8,  39.5, -40.5) * bd.Box(5.4, 12.0, 3.6),
+        bd.Pos(x1 - 3.8, -34.5, -45.0) * bd.Box(5.4, 3.6, 10.0),
+        bd.Pos(x1 - 3.8,  34.5, -45.0) * bd.Box(5.4, 3.6, 10.0),
         bd.Pos(x1 - 4.0, -42.0, -22.0) * bd.Box(8.0, 8.0, 8.0),
         bd.Pos(x1 - 4.0,  42.0, -22.0) * bd.Box(8.0, 8.0, 8.0),
         bd.Pos(x1 - 4.0,   0.0, -52.0) * bd.Box(8.0, 10.0, 8.0),
     ]
     mid_f1 = bd.loft([_periodic_spline_face_on_plane(_fuse_yz_raw(x, cfg), _fuse_plane_x(x), 0.20) for x in xs_out], ruled=False)
     cuts = [
+        f1_fwd_slot,
+        # Keyway notches in inner backing wall for 08a's captured M3 hex-nut bosses + dual O4 antenna relief!
+        bd.Pos(x0 + 3.1, -32.8, -20.0) * bd.Box(6.8, 10.6, 11.2),
+        bd.Pos(x0 + 3.1,  32.8, -20.0) * bd.Box(6.8, 10.6, 11.2),
+        bd.Pos(-151.0, -15.5, -6.0) * bd.Rot(0.0, 28.0, 0.0) * bd.Cylinder(2.50, 40.0),
+        bd.Pos(-151.0,  15.5, -6.0) * bd.Rot(0.0, 28.0, 0.0) * bd.Cylinder(2.50, 40.0),
+        # Front 2x Counterbored Circular Pipe Sockets (ID 7.60 mm x 5.85 mm deep + ID 4.60 mm bore)!
+        bd.Pos(x0 + 2.725, -26.5, -31.6) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.80, 6.25),
+        bd.Pos(x0 + 2.725,  26.5, -31.6) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.80, 6.25),
+        bd.Pos(x0 + 3.6, -26.5, -31.6) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 8.6),
+        bd.Pos(x0 + 3.6,  26.5, -31.6) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 8.6),
         bd.Pos(cx_mid, 0.0, 12.0) * bd.Box(clen, 46.8, 20.0),
+        bd.Pos(-1.5, 0.0, 14.40) * bd.Box(5.8, 18.6, 6.0),
         bd.Pos(x0 + 3.0, 0.0, -20.0) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(1.625, 92.0),
         bd.Pos(-2.0, 0.0, 11.0) * bd.Cylinder(1.30, 14.0),
         bd.Pos(x1 - 4.0, -42.0, -22.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.625, 11.0),
         bd.Pos(x1 - 4.0,  42.0, -22.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.625, 11.0),
         bd.Pos(x1 - 4.0,   0.0, -52.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.625, 11.0),
     ]
-    f1_aft_spigot = _safe_common(
-        _safe_cut(
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x1, cfg), _fuse_plane_x(x1 - 0.6), 0.90),
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x1, cfg), _fuse_plane_x(x1 + 5.5), 0.96),
-                ],
-                ruled=True,
-            ),
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x1, cfg), _fuse_plane_x(x1 - 0.9), 1.90),
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x1, cfg), _fuse_plane_x(x1 + 5.8), 1.90),
-                ],
-                ruled=True,
-            ),
-        ),
-        bd.Pos(x1 + 2.5, 0.0, -34.0) * bd.Box(16.0, 120.0, 60.0),
-    )
-    assy = _heal_brep(
-        _safe_union(
+    # Full 360-deg Aft Stepped Male Perimeter Spigot + 2x Reduced-OD Tubular Pipe Spigots (Y = +-34.5, Z = -40.5) plugging into 09_F2!
+    f1_aft_spigot = _safe_cut(
+        bd.loft(
             [
-                _safe_cut(_safe_union([shell, _safe_common(_safe_union(internals), mid_f1)]), cuts),
-                f1_aft_spigot,
-            ]
+                _periodic_spline_face_on_plane(yz_x1, _fuse_plane_x(x1 - 1.2), 0.90),
+                _periodic_spline_face_on_plane(yz_x1, _fuse_plane_x(x1 + 5.5), 0.96),
+            ],
+            ruled=True,
+        ),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_x1, _fuse_plane_x(x1 - 1.5), 1.90),
+                _periodic_spline_face_on_plane(yz_x1, _fuse_plane_x(x1 + 5.8), 1.90),
+            ],
+            ruled=True,
+        ),
+    )
+    f1_aft_pipes = [
+        bd.Pos(x1 + 2.35, -34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.60, 6.3),
+        bd.Pos(x1 + 2.35,  34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.60, 6.3),
+    ]
+    f1_aft_pipe_bores = [
+        bd.Pos(x1 + 1.0, -34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 10.5),
+        bd.Pos(x1 + 1.0,  34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 10.5),
+    ]
+    assy = _heal_brep(
+        _safe_cut(
+            _safe_union(
+                [
+                    _safe_cut(_safe_union([shell, _safe_common(_safe_union(internals), mid_f1)]), cuts),
+                    f1_aft_spigot,
+                ]
+                + f1_aft_pipes
+            ),
+            f1_aft_pipe_bores,
         )
     )
     prt = sp.place_on_print_bed(assy, rot=(0.0, -90.0, 0.0))
@@ -939,16 +1169,35 @@ def build_brep_fuselage_f2(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
     shell = _safe_cut(outer, [cav_main, cav_fwd, cav_aft, wing_saddle_cav])
 
     tsq = cfg.tail_boom_clamp_mm
-    tb_len = x1 - cfg.tail_boom_x_fwd_mm
-    tb_xc = 0.5 * (cfg.tail_boom_x_fwd_mm + x1)
+    x_tb_stop = cfg.spar_x_mm
+    tb_len = x1 - x_tb_stop
+    tb_xc = 0.5 * (x_tb_stop + x1)
     internals = [
-        bd.Pos(0.5 * ((x0 + 7.0) + (x1 - 7.0)), 0.0, -45.8) * bd.Box((x1 - 7.0) - (x0 + 7.0), 58.0, 1.4),
+        bd.Pos(0.5 * ((x0 + 7.0) + (x1 - 7.0)), 0.0, -45.95) * bd.Box((x1 - 7.0) - (x0 + 7.0), 72.0, 1.4),
         bd.Pos(cfg.spar_x_mm, 0.0, cfg.spar_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(0.5 * cfg.spar_slip_bore_mm + 1.6, 95.0),
         bd.Pos(cfg.spar_x_mm, -26.0, -23.0) * bd.Box(12.0, 2.0, 45.0),
         bd.Pos(cfg.spar_x_mm,  26.0, -23.0) * bd.Box(12.0, 2.0, 45.0),
         bd.Pos(cfg.rear_pin_x_mm, 0.0, cfg.rear_pin_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(0.5 * cfg.rear_pin_slip_bore_mm + 1.3, 95.0),
-        bd.Pos(cfg.wire_conduit_x_mm, 0.0, cfg.wire_conduit_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(3.6 + 0.8, 95.0),
-        bd.Pos(tb_xc - 0.8, 0.0, cfg.tail_boom_z_mm) * bd.Box(tb_len + 1.2, tsq + 3.4, tsq + 3.4),
+        bd.Pos(cfg.wire_conduit_x_mm, -42.5, cfg.wire_conduit_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(3.6 + 0.8, 10.0),
+        bd.Pos(cfg.wire_conduit_x_mm,  42.5, cfg.wire_conduit_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(3.6 + 0.8, 10.0),
+        bd.Pos(tb_xc, 0.0, cfg.tail_boom_z_mm) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(0.5 * tsq + 2.5, tb_len),
+        bd.Pos(0.5 * (x_tb_stop + x1 - 0.8), 0.0, 2.0) * bd.Box((x1 - 0.8) - x_tb_stop, 2.80, 20.0),
+        bd.Pos(128.0, 0.0, cfg.tail_boom_z_mm) * bd.Box(3.20, 92.0, 14.0),
+        bd.Pos(cfg.rear_pin_x_mm, 0.0, -11.5) * bd.Box(3.40, 92.0, 17.0),
+        bd.Pos(164.0, 0.0, -19.5) * bd.Box(14.0, 22.8, 21.0),
+        bd.Pos(124.0, 0.0, cfg.tail_boom_z_mm + cfg.tail_boom_pin_z_offset_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(3.20, 23.0),
+        bd.Pos(x0 + 3.5, -34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.90, 7.0),
+        bd.Pos(x0 + 3.5,  34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.90, 7.0),
+        bd.Pos(x0 + 3.8, -39.5, -40.5) * bd.Box(6.8, 12.0, 3.6),
+        bd.Pos(x0 + 3.8,  39.5, -40.5) * bd.Box(6.8, 12.0, 3.6),
+        bd.Pos(x0 + 3.8, -34.5, -45.0) * bd.Box(6.8, 3.6, 10.0),
+        bd.Pos(x0 + 3.8,  34.5, -45.0) * bd.Box(6.8, 3.6, 10.0),
+        bd.Pos(x1 - 3.5, -31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.90, 7.0),
+        bd.Pos(x1 - 3.5,  31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.90, 7.0),
+        bd.Pos(x1 - 3.8, -36.5, -39.0) * bd.Box(6.8, 12.0, 3.6),
+        bd.Pos(x1 - 3.8,  36.5, -39.0) * bd.Box(6.8, 12.0, 3.6),
+        bd.Pos(x1 - 3.8, -31.5, -43.5) * bd.Box(6.8, 3.6, 10.0),
+        bd.Pos(x1 - 3.8,  31.5, -43.5) * bd.Box(6.8, 3.6, 10.0),
         bd.Pos(x0 + 4.5, -42.0, -22.0) * bd.Box(8.5, 8.0, 8.0),
         bd.Pos(x0 + 4.5,  42.0, -22.0) * bd.Box(8.5, 8.0, 8.0),
         bd.Pos(x0 + 4.5,   0.0, -52.0) * bd.Box(8.5, 10.0, 8.0),
@@ -959,14 +1208,34 @@ def build_brep_fuselage_f2(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
         bd.Pos(63.0 + sx, sy, -44.65) * bd.Cylinder(3.0, 3.1)
         for sx in (-15.25, 15.25)
         for sy in (-15.25, 15.25)
+    ] + [
+        bd.Pos(134.0, y_rail, -44.0) * bd.Box(29.0, 1.20, 3.00)
+        for y_rail in (-27.65, -11.35, -8.15, 8.15, 11.35, 27.65)
     ]
     cuts = [
         bd.Pos(cfg.spar_x_mm, 0.0, cfg.spar_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(0.5 * cfg.spar_slip_bore_mm, 106.0),
+        bd.Pos(cfg.spar_x_mm, -26.0, -17.5) * bd.Box(15.0, 6.0, 12.0),
+        bd.Pos(cfg.spar_x_mm,  26.0, -17.5) * bd.Box(15.0, 6.0, 12.0),
         bd.Pos(cfg.rear_pin_x_mm, 0.0, cfg.rear_pin_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(0.5 * cfg.rear_pin_slip_bore_mm, 106.0),
         bd.Pos(cfg.wire_conduit_x_mm, 0.0, cfg.wire_conduit_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(3.6, 106.0),
-        bd.Pos(tb_xc, 0.0, cfg.tail_boom_z_mm) * bd.Box(tb_len + 6.0, tsq, tsq),
+        bd.Pos(0.5 * (cfg.tail_boom_x_fwd_mm - 0.3 + x1 + 3.0), 0.0, cfg.tail_boom_z_mm)
+        * bd.Rot(0.0, 90.0, 0.0)
+        * bd.Cylinder(0.5 * tsq, (x1 + 3.0) - (cfg.tail_boom_x_fwd_mm - 0.3)),
+        bd.Pos(0.5 * (x_tb_stop - 2.0 + cfg.tail_boom_x_fwd_mm + 2.0), 0.0, -17.0)
+        * bd.Rot(0.0, 90.0, 0.0)
+        * bd.Cylinder(5.20, (cfg.tail_boom_x_fwd_mm + 2.0) - (x_tb_stop - 2.0)),
+        bd.Pos(164.0, 0.0, -23.5) * bd.Box(14.6, 1.30, 15.0),
+        bd.Pos(124.0, 0.0, cfg.tail_boom_z_mm + cfg.tail_boom_pin_z_offset_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(1.35, 28.0),
         bd.Pos(44.0, -47.0, -18.0) * bd.Box(26.0, 12.0, 4.8),
         bd.Pos(44.0,  47.0, -18.0) * bd.Box(26.0, 12.0, 4.8),
+        bd.Pos(x0 + 2.725, -34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.80, 6.25),
+        bd.Pos(x0 + 2.725,  34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.80, 6.25),
+        bd.Pos(x0 + 3.5, -34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 8.5),
+        bd.Pos(x0 + 3.5,  34.5, -40.5) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 8.5),
+        bd.Pos(x1 - 2.725, -31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.80, 6.25),
+        bd.Pos(x1 - 2.725,  31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.80, 6.25),
+        bd.Pos(x1 - 3.5, -31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 8.5),
+        bd.Pos(x1 - 3.5,  31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 8.5),
         bd.Pos(x0 + 4.0, -42.0, -22.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.30, 11.0),
         bd.Pos(x0 + 4.0,  42.0, -22.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.30, 11.0),
         bd.Pos(x0 + 4.0,   0.0, -52.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.30, 11.0),
@@ -977,84 +1246,73 @@ def build_brep_fuselage_f2(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
         bd.Pos(63.0 + sx, sy, -45.0) * bd.Cylinder(1.25, 6.0)
         for sx in (-15.25, 15.25)
         for sy in (-15.25, 15.25)
-    ]
-    # Front & Aft Fuselage Female Receiving Slots + Left/Right Wing-Root Male Airfoil & 3-Pipe Spigots!
-    f2_fwd_back = _safe_common(
-        _safe_cut(
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0, cfg), _fuse_plane_x(x0), 0.50),
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 6.8, cfg), _fuse_plane_x(x0 + 6.8), 0.50),
-                ],
-                ruled=True,
-            ),
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0, cfg), _fuse_plane_x(x0 - 0.3), 3.10),
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 6.8, cfg), _fuse_plane_x(x0 + 7.1), 3.10),
-                ],
-                ruled=True,
-            ),
+    ] + sp._m3_clamp_port_along_y(164.0, 0.0, -25.8, 11.4, head_on_pos_y=True)
+    # Full 360-deg Front & Aft Fuselage Double-Walled Female Receiving Slots + Left/Right Wing-Root Male Airfoil & 3-Pipe Spigots!
+    yz_f2_x0 = _fuse_yz_raw(x0, cfg)
+    f2_fwd_back = _safe_cut(
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0), 0.50),
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 + 6.8), 0.50),
+            ],
+            ruled=True,
         ),
-        bd.Pos(x0 + 3.5, 0.0, -34.0) * bd.Box(16.0, 120.0, 60.0),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 - 0.3), 3.10),
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 + 7.1), 3.10),
+            ],
+            ruled=True,
+        ),
     )
-    f2_fwd_slot = _safe_common(
-        _safe_cut(
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0, cfg), _fuse_plane_x(x0 - 0.3), 0.62),
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 5.8, cfg), _fuse_plane_x(x0 + 5.8), 0.62),
-                ],
-                ruled=True,
-            ),
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0, cfg), _fuse_plane_x(x0 - 0.6), 2.18),
-                    _periodic_spline_face_on_plane(_fuse_yz_raw(x0 + 5.8, cfg), _fuse_plane_x(x0 + 6.1), 2.18),
-                ],
-                ruled=True,
-            ),
+    f2_fwd_slot = _safe_cut(
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 - 0.3), 0.62),
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 + 5.8), 0.62),
+            ],
+            ruled=True,
         ),
-        bd.Pos(x0 + 3.0, 0.0, -34.0) * bd.Box(16.0, 120.0, 60.0),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 - 0.6), 2.18),
+                _periodic_spline_face_on_plane(yz_f2_x0, _fuse_plane_x(x0 + 6.1), 2.18),
+            ],
+            ruled=True,
+        ),
     )
     yz_f2_x1 = _fuse_yz_raw(x1, cfg)
-    f2_aft_back = _safe_common(
-        _safe_cut(
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 6.8), 0.50),
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1), 0.50),
-                ],
-                ruled=True,
-            ),
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 7.1), 3.10),
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 + 0.3), 3.10),
-                ],
-                ruled=True,
-            ),
+    f2_aft_back = _safe_cut(
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 6.8), 0.50),
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1), 0.50),
+            ],
+            ruled=True,
         ),
-        bd.Pos(x1 - 3.5, 0.0, -38.0) * bd.Box(16.0, 120.0, 60.0),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 7.1), 3.10),
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 + 0.3), 3.10),
+            ],
+            ruled=True,
+        ),
     )
-    f2_aft_slot = _safe_common(
-        _safe_cut(
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 5.8), 0.62),
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 + 0.3), 0.62),
-                ],
-                ruled=True,
-            ),
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 6.1), 2.18),
-                    _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 + 0.6), 2.18),
-                ],
-                ruled=True,
-            ),
+    f2_aft_slot = _safe_cut(
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 5.8), 0.62),
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 + 0.3), 0.62),
+            ],
+            ruled=True,
         ),
-        bd.Pos(x1 - 3.0, 0.0, -38.0) * bd.Box(16.0, 120.0, 60.0),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 - 6.1), 2.18),
+                _periodic_spline_face_on_plane(yz_f2_x1, _fuse_plane_x(x1 + 0.6), 2.18),
+            ],
+            ruled=True,
+        ),
     )
     yw = cfg.fuse_half_width_mm
     f2_wing_spigots: list[bd.Shape] = []
@@ -1075,7 +1333,16 @@ def build_brep_fuselage_f2(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
         bd.Pos(cfg.rear_pin_x_mm, 0.0, cfg.rear_pin_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(0.5 * cfg.rear_pin_slip_bore_mm, 120.0),
         bd.Pos(cfg.wire_conduit_x_mm, 0.0, cfg.wire_conduit_z_mm) * bd.Rot(90.0, 0.0, 0.0) * bd.Cylinder(3.10, 120.0),
     ]
-    base_f2 = _safe_cut(_safe_union([shell, f2_fwd_back, f2_aft_back] + internals), cuts + [f2_fwd_slot, f2_aft_slot])
+    mid_f2 = _safe_union(
+        [
+            bd.loft([_periodic_spline_face_on_plane(_fuse_yz_raw(x, cfg), _fuse_plane_x(x), 0.18) for x in xs], ruled=False),
+            _build_swept_wing_root_saddle(x0, x1, cfg, inset_mm=0.18),
+        ]
+    )
+    base_f2 = _safe_cut(
+        _safe_union([shell, _safe_common(_safe_union([f2_fwd_back, f2_aft_back] + internals), mid_f2)]),
+        cuts + [f2_fwd_slot, f2_aft_slot],
+    )
     assy = _heal_brep(_safe_cut(_safe_union([base_f2] + f2_wing_spigots), f2_wing_bores))
     prt = sp.place_on_print_bed(assy, rot=(0.0, 90.0, 0.0))
     return assy, prt
@@ -1115,48 +1382,67 @@ def build_brep_fuselage_f3(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
     tsq = cfg.tail_boom_clamp_mm
     xc = 0.5 * (x0 + x1)
     internals = [
-        bd.Pos(xc, 0.0, cfg.tail_boom_z_mm) * bd.Box(x1 - x0 - 0.2, tsq + 2.8, tsq + 2.8),
-        bd.Pos(x1 - 18.0, 0.0, cfg.tail_boom_z_mm - 9.6) * bd.Box(36.0, 9.6, 6.6),
+        bd.Pos(xc, 0.0, cfg.tail_boom_z_mm) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(0.5 * tsq + 2.5, x1 - x0 - 0.2),
+        bd.Pos(xc, 0.0, -1.0) * bd.Box(x1 - x0 - 0.4, 2.40, 22.0),
+        bd.Pos(xc, 0.0, cfg.tail_boom_z_mm) * bd.Box(x1 - x0 - 0.4, 82.0, 2.40),
+        bd.Pos(199.0, 0.0, -4.0) * bd.Box(2.40, 78.0, 24.0),
+        bd.Pos(199.0, -9.20, -32.0) * bd.Box(4.0, 2.40, 26.0),
+        bd.Pos(199.0,  9.20, -32.0) * bd.Box(4.0, 2.40, 26.0),
+        bd.Pos(252.0, 0.0, -4.0) * bd.Box(2.40, 62.0, 22.0),
+        bd.Pos(252.0, -9.20, -30.0) * bd.Box(4.0, 2.40, 24.0),
+        bd.Pos(252.0,  9.20, -30.0) * bd.Box(4.0, 2.40, 24.0),
+        bd.Pos(280.0, 0.0, -8.5) * bd.Box(44.0, 46.0, 18.0),
+        bd.Pos(x1 - 18.0, 0.0, cfg.tail_boom_z_mm - 10.4) * bd.Box(36.0, 9.6, 7.2),
         bd.Pos(224.0, 0.0, -46.5) * bd.Box(37.0, 25.0, 9.0),
+        bd.Pos(x0 + 3.25, -31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.50, 6.5),
+        bd.Pos(x0 + 3.25,  31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(4.50, 6.5),
+        bd.Pos(x0 + 3.8, -36.5, -39.0) * bd.Box(5.4, 12.0, 3.6),
+        bd.Pos(x0 + 3.8,  36.5, -39.0) * bd.Box(5.4, 12.0, 3.6),
+        bd.Pos(x0 + 3.8, -31.5, -43.5) * bd.Box(5.4, 3.6, 10.0),
+        bd.Pos(x0 + 3.8,  31.5, -43.5) * bd.Box(5.4, 3.6, 10.0),
         bd.Pos(x0 + 4.5, -40.0, -22.0) * bd.Box(8.5, 8.0, 8.0),
         bd.Pos(x0 + 4.5,  40.0, -22.0) * bd.Box(8.5, 8.0, 8.0),
         bd.Pos(x0 + 4.5,   0.0, -50.0) * bd.Box(8.5, 10.0, 8.0),
     ]
     cuts = [
-        bd.Pos(xc, 0.0, cfg.tail_boom_z_mm) * bd.Box(x1 - x0 + 6.0, tsq, tsq),
-        bd.Pos(x1 - 18.0, 0.0, cfg.tail_boom_z_mm - 9.8) * bd.Box(42.0, 5.8, 4.0),
+        bd.Pos(xc, 0.0, cfg.tail_boom_z_mm) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(0.5 * tsq, x1 - x0 + 6.0),
+        bd.Pos(291.5, 0.0, -2.5) * bd.Box(63.0, 1.25, 12.0),
+        bd.Pos(x1 - 18.0, 0.0, cfg.tail_boom_z_mm - 10.6) * bd.Box(42.0, 5.8, 4.0),
         bd.Pos(224.0, 0.0, -47.0) * bd.Box(20.4, 10.0, 14.0),
+        bd.Pos(x0 - 0.5, -31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 12.5),
+        bd.Pos(x0 - 0.5,  31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(2.30, 12.5),
         bd.Pos(x0 + 4.0, -40.0, -22.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.625, 11.0),
         bd.Pos(x0 + 4.0,  40.0, -22.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.625, 11.0),
         bd.Pos(x0 + 4.0,   0.0, -50.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(1.625, 11.0),
-    ] + [
+    ] + sp._m3_clamp_port_along_y(268.0, 0.0, -4.20, 10.50, head_on_pos_y=True, outer_reach_mm=16.5) + sp._m3_clamp_port_along_y(292.0, 0.0, -5.20, 10.20, head_on_pos_y=True, outer_reach_mm=15.0) + [
         bd.Pos(224.0 + sx, sy, -46.25) * bd.Cylinder(0.90, 9.5)
         for sx in (-12.15, 12.15)
         for sy in (-6.00, 6.00)
     ]
     mid_f3 = bd.loft([_periodic_spline_face_on_plane(_fuse_yz_raw(x, cfg), _fuse_plane_x(x), 0.18) for x in xs], ruled=False)
     yz_f3_com = _fuse_yz_raw(x0, cfg)
-    f3_fwd_spigot = _safe_common(
-        _safe_cut(
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 - 5.5), 0.96),
-                    _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 + 0.6), 0.90),
-                ],
-                ruled=True,
-            ),
-            bd.loft(
-                [
-                    _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 - 5.8), 1.90),
-                    _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 + 0.9), 1.90),
-                ],
-                ruled=True,
-            ),
+    f3_fwd_spigot = _safe_cut(
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 - 5.5), 0.96),
+                _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 + 1.2), 0.90),
+            ],
+            ruled=True,
         ),
-        bd.Pos(x0 - 2.5, 0.0, -38.0) * bd.Box(16.0, 120.0, 60.0),
+        bd.loft(
+            [
+                _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 - 5.8), 1.90),
+                _periodic_spline_face_on_plane(yz_f3_com, _fuse_plane_x(x0 + 1.5), 1.90),
+            ],
+            ruled=True,
+        ),
     )
+    f3_fwd_pipes = [
+        bd.Pos(x0 - 2.35, -31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.60, 6.3),
+        bd.Pos(x0 - 2.35,  31.5, -39.0) * bd.Rot(0.0, 90.0, 0.0) * bd.Cylinder(3.60, 6.3),
+    ]
     assy = _safe_cut(
-        _safe_union([_safe_cut(outer, [cav_main, cav_fwd, cav_aft]), _safe_common(_safe_union(internals), mid_f3), f3_fwd_spigot]),
+        _safe_union([_safe_cut(outer, [cav_main, cav_fwd, cav_aft]), _safe_common(_safe_union(internals), mid_f3), f3_fwd_spigot] + f3_fwd_pipes),
         cuts,
     )
     prt = sp.place_on_print_bed(assy, rot=(0.0, 90.0, 0.0))
@@ -1183,7 +1469,8 @@ def build_brep_fuselage_f4(cfg: AeroTri1200Config = CFG) -> tuple[bd.Shape, bd.S
     )
     assy = _safe_union([
         dome,
-        bd.Pos(x0 - 1.5, 0.0, 9.6) * bd.Box(5.4, 18.0, 1.8),
+        bd.Pos(x0 - 1.5, 0.0, 8.35) * bd.Box(5.4, 18.0, 1.8),
+        bd.Pos(x0 + 1.1, 0.0, 9.55) * bd.Box(1.8, 18.0, 2.6),
         aft_tongue,
     ])
     prt = sp.place_on_print_bed(assy, rot=(0.0, 90.0, 0.0))
@@ -1545,7 +1832,7 @@ def main() -> None:
     f4_assy, f4_prt = build_brep_fuselage_f4(cfg)
 
     w1_r_assy, w1_r_prt = build_brep_wing_panel(cfg.w1_y_start_mm, cfg.w1_y_end_mm, 1, True, None, True, None, True, None, False, cfg)
-    w1_l_assy = bd.mirror(w1_r_assy, about=bd.Plane.XZ)
+    w1_l_assy = apply_brep_pitot_ports_w1_l(bd.mirror(w1_r_assy, about=bd.Plane.XZ), cfg)
     w1_l_prt = sp.place_on_print_bed(w1_l_assy, rot=(90.0, 0.0, 0.0))
 
     w2_r_assy, w2_r_prt = build_brep_wing_panel(cfg.w2_y_start_mm, cfg.w2_y_end_mm, 1, True, None, True, cfg.rear_pin_half_len_mm, True, (cfg.aileron_y_start_mm, cfg.aileron_y_end_mm), True, cfg)
@@ -1560,13 +1847,9 @@ def main() -> None:
     w4_l_assy = bd.mirror(w4_r_assy, about=bd.Plane.XZ)
     w4_l_prt = sp.place_on_print_bed(w4_l_assy, rot=(90.0, 0.0, 0.0))
 
-    a1_r_assy, a1_r_prt = build_brep_aileron_segment(cfg.aileron_y_start_mm, cfg.aileron_y_mid_mm, 1, True, cfg)
-    a1_l_assy = bd.mirror(a1_r_assy, about=bd.Plane.XZ)
-    a1_l_prt = sp.place_on_print_bed(a1_l_assy, rot=(90.0, 0.0, 0.0))
-
-    a2_r_assy, a2_r_prt = build_brep_aileron_segment(cfg.aileron_y_mid_mm, cfg.aileron_y_end_mm, 1, False, cfg)
-    a2_l_assy = bd.mirror(a2_r_assy, about=bd.Plane.XZ)
-    a2_l_prt = sp.place_on_print_bed(a2_l_assy, rot=(90.0, 0.0, 0.0))
+    ail_r_assy, ail_r_prt = build_brep_aileron_segment(cfg.aileron_y_start_mm, cfg.aileron_y_end_mm, 1, True, cfg)
+    ail_l_assy = bd.mirror(ail_r_assy, about=bd.Plane.XZ)
+    ail_l_prt = sp.place_on_print_bed(ail_l_assy, rot=(90.0, 0.0, 0.0))
 
     vt_r_assy, vt_r_prt = build_brep_vtail_fin(1, cfg)
     vt_l_assy = bd.mirror(vt_r_assy, about=bd.Plane.XZ)
@@ -1577,11 +1860,11 @@ def main() -> None:
     rv_l_prt = sp.place_on_print_bed(bd.mirror(rv_r_prt, about=bd.Plane.XZ))
 
     individual_parts = [
-        ("01a_Front_Tilt_Servo_Hinge_Mount_L", saddle_l_prt, COL_STRUCT_PETG),
-        ("01b_Front_Tilt_Servo_Hinge_Mount_R", saddle_r_prt, COL_STRUCT_PETG),
-        ("02_Front_Motor_Direct_Hinge_Cradle_x2", clevis_prt, COL_CLEVIS_PETG),
-        ("03_Nacelle_Spar_Boom_Skid_Clamp_L", clamp_l_prt, COL_STRUCT_PETG),
-        ("04_Nacelle_Spar_Boom_Skid_Clamp_R", clamp_r_prt, COL_STRUCT_PETG),
+        ("01a_Front_Tilt_Servo_Hinge_Mount_L", saddle_l_prt, COL_WHITE_PETG),
+        ("01b_Front_Tilt_Servo_Hinge_Mount_R", saddle_r_prt, COL_WHITE_PETG),
+        ("02_Front_Motor_Direct_Hinge_Cradle_x2", clevis_prt, COL_WHITE_PETG),
+        ("03_Nacelle_Spar_Boom_Skid_Clamp_L", clamp_l_prt, COL_WHITE_PETG),
+        ("04_Nacelle_Spar_Boom_Skid_Clamp_R", clamp_r_prt, COL_WHITE_PETG),
         ("05_Rear_Y3_Motor_Boom_Mount_x1", rear_mnt_prt, COL_STRUCT_PETG),
         ("06_VTail_313mm_Boom_Hub_TailSkid_x1", vhub_prt, COL_STRUCT_PETG),
         ("07_Conformal_Landing_Skid_Foot_x2", foot_prt, COL_STRUCT_PETG),
@@ -1598,14 +1881,12 @@ def main() -> None:
         ("17_Wing_W3_Outboard_R", w3_r_prt, COL_WHITE_PETG),
         ("18_Wing_W4_Blended_Winglet_L", w4_l_prt, COL_WHITE_PETG),
         ("19_Wing_W4_Blended_Winglet_R", w4_r_prt, COL_WHITE_PETG),
-        ("20_Aileron_Inboard_L", a1_l_prt, COL_WHITE_PETG),
-        ("21_Aileron_Outboard_L", a2_l_prt, COL_WHITE_PETG),
-        ("22_Aileron_Inboard_R", a1_r_prt, COL_WHITE_PETG),
-        ("23_Aileron_Outboard_R", a2_r_prt, COL_WHITE_PETG),
-        ("24_VTail_313mm_Fin_L", vt_l_prt, COL_WHITE_PETG),
-        ("25_VTail_313mm_Fin_R", vt_r_prt, COL_WHITE_PETG),
-        ("26_VTail_Ruddervator_L", rv_l_prt, COL_WHITE_PETG),
-        ("27_VTail_Ruddervator_R", rv_r_prt, COL_WHITE_PETG),
+        ("20_Aileron_SinglePiece_L", ail_l_prt, COL_WHITE_PETG),
+        ("21_Aileron_SinglePiece_R", ail_r_prt, COL_WHITE_PETG),
+        ("22_VTail_313mm_Fin_L", vt_l_prt, COL_WHITE_PETG),
+        ("23_VTail_313mm_Fin_R", vt_r_prt, COL_WHITE_PETG),
+        ("24_VTail_Ruddervator_L", rv_l_prt, COL_WHITE_PETG),
+        ("25_VTail_Ruddervator_R", rv_r_prt, COL_WHITE_PETG),
     ]
 
     part_records = []
@@ -1628,9 +1909,9 @@ def main() -> None:
 
     cf01 = _tag(bd.Pos(cfg.spar_x_mm, 0.0, cfg.spar_z_mm) * bd.Rot(90, 0, 0) * (bd.Cylinder(6.0, 2 * cfg.spar_half_len_mm) - bd.Cylinder(5.0, 2 * cfg.spar_half_len_mm + 2.0)), "CF01_Main_Wing_Spar_OD12x830mm", COL_CARBON_3K)
     cf03 = _tag(bd.Pos(cfg.rear_pin_x_mm, 0.0, cfg.rear_pin_z_mm) * bd.Rot(90, 0, 0) * bd.Cylinder(3.0, 2 * cfg.rear_pin_half_len_mm), "CF03_Rear_Wing_Pin_OD6x476mm", COL_CARBON_3K)
-    cf04 = _tag(bd.Pos(xtbc, 0.0, cfg.tail_boom_z_mm) * (bd.Box(ltb, 14.0, 14.0) - bd.Box(ltb + 2.0, 12.0, 12.0)), "CF04_Central_Tail_Boom_14x14x602mm", COL_CARBON_3K)
-    cf05_l = _tag(bd.Pos(xfbc, -cfg.nacelle_y_mm, cfg.front_boom_z_mm) * (bd.Box(lfb, 12.0, 12.0) - bd.Box(lfb + 2.0, 10.0, 10.0)), "CF05_Front_Boom_L_12x12x179mm", COL_CARBON_3K)
-    cf05_r = _tag(bd.Pos(xfbc,  cfg.nacelle_y_mm, cfg.front_boom_z_mm) * (bd.Box(lfb, 12.0, 12.0) - bd.Box(lfb + 2.0, 10.0, 10.0)), "CF05_Front_Boom_R_12x12x179mm", COL_CARBON_3K)
+    cf04 = _tag(sp.build_round_cf04_tail_boom(cfg), "CF04_Central_Tail_Boom_OD16x14x498mm", COL_CARBON_3K)
+    cf05_l = _tag(sp.build_round_cf05_front_boom(-1, cfg), "CF05_Front_Boom_L_OD12x10x104mm", COL_CARBON_3K)
+    cf05_r = _tag(sp.build_round_cf05_front_boom(1, cfg), "CF05_Front_Boom_R_OD12x10x104mm", COL_CARBON_3K)
     cf06_l = _tag(bd.Pos(cfg.spar_x_mm, -cfg.nacelle_y_mm, z_strut_ctr) * bd.Cylinder(4.0, cfg.gear_strut_len_mm), "CF06_Conformal_Strut_L_OD8x72mm", COL_CARBON_3K)
     cf06_r = _tag(bd.Pos(cfg.spar_x_mm,  cfg.nacelle_y_mm, z_strut_ctr) * bd.Cylinder(4.0, cfg.gear_strut_len_mm), "CF06_Conformal_Strut_R_OD8x72mm", COL_CARBON_3K)
 
@@ -1643,20 +1924,18 @@ def main() -> None:
         _tag(f4_assy, "11_F4_Canopy_M10_GPS_Hatch", COL_CANOPY),
         _tag(w1_l_assy, "W1_Wing_Inboard_L", COL_WHITE_PETG),
         _tag(w1_r_assy, "W1_Wing_Inboard_R", COL_WHITE_PETG),
-        _tag(clamp_l_assy, "Nacelle_Spar_Boom_Skid_Clamp_L", COL_STRUCT_PETG),
-        _tag(clamp_r_assy, "Nacelle_Spar_Boom_Skid_Clamp_R", COL_STRUCT_PETG),
+        _tag(clamp_l_assy, "Nacelle_Spar_Boom_Skid_Clamp_L", COL_WHITE_PETG),
+        _tag(clamp_r_assy, "Nacelle_Spar_Boom_Skid_Clamp_R", COL_WHITE_PETG),
         _tag(w2_l_assy, "W2_Wing_MidServo_L", COL_WHITE_PETG),
         _tag(w2_r_assy, "W2_Wing_MidServo_R", COL_WHITE_PETG),
         _tag(w3_l_assy, "W3_Wing_Outboard_L", COL_WHITE_PETG),
         _tag(w3_r_assy, "W3_Wing_Outboard_R", COL_WHITE_PETG),
         _tag(w4_l_assy, "W4_Blended_Winglet_L", COL_WHITE_PETG),
         _tag(w4_r_assy, "W4_Blended_Winglet_R", COL_WHITE_PETG),
-        _tag(a1_l_assy, "Aileron_Inboard_L", COL_WHITE_PETG),
-        _tag(a2_l_assy, "Aileron_Outboard_L", COL_WHITE_PETG),
-        _tag(a1_r_assy, "Aileron_Inboard_R", COL_WHITE_PETG),
-        _tag(a2_r_assy, "Aileron_Outboard_R", COL_WHITE_PETG),
-        _tag(saddle_l_assy, "Front_Tilt_Servo_Hinge_Mount_L", COL_STRUCT_PETG),
-        _tag(saddle_r_assy, "Front_Tilt_Servo_Hinge_Mount_R", COL_STRUCT_PETG),
+        _tag(ail_l_assy, "Aileron_SinglePiece_L", COL_WHITE_PETG),
+        _tag(ail_r_assy, "Aileron_SinglePiece_R", COL_WHITE_PETG),
+        _tag(saddle_l_assy, "Front_Inline_KST_X12_Tilt_Boom_L", COL_WHITE_PETG),
+        _tag(saddle_r_assy, "Front_Inline_KST_X12_Tilt_Boom_R", COL_WHITE_PETG),
         _tag(rear_mnt_assy, "Rear_Y3_Motor_Boom_Mount", COL_STRUCT_PETG),
         _tag(vhub_assy, "VTail_313mm_Boom_Hub_TailSkid", COL_STRUCT_PETG),
         _tag(vt_l_assy, "VTail_313mm_Fin_L", COL_WHITE_PETG),
@@ -1718,8 +1997,9 @@ def main() -> None:
     span_mm = float(bb_air.max.Y - bb_air.min.Y)
     len_mm = float(bb_air.max.X - bb_air.min.X)
     h_mm = float(bb_air.max.Z - bb_air.min.Z)
+    expected_len_mm = 917.0 + (cfg.vtail_le_x_mm - 600.0)
     assert abs(span_mm - 1200.0) < 1.5, f"STEP wingspan mismatch: {span_mm:.2f} mm"
-    assert abs(len_mm - 917.0) < 1.8, f"STEP length mismatch: {len_mm:.2f} mm"
+    assert abs(len_mm - expected_len_mm) < 1.8, f"STEP length mismatch: {len_mm:.2f} mm != {expected_len_mm:.2f} mm"
     assert abs(h_mm - 198.0) < 1.8, f"STEP height mismatch: {h_mm:.2f} mm"
     print(f"  [ASSY STEP OK] Hover/Cruise: {len(hover_children)} parts | Span={span_mm:.2f}mm | Len={len_mm:.2f}mm | H={h_mm:.2f}mm")
 
